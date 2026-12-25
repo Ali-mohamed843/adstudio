@@ -10,11 +10,11 @@ const display = {
 /** Points Clerk's prebuilt screens at our design tokens, so a token change reaches them too. */
 export const clerkAppearance = {
   variables: {
-    colorPrimary: "var(--color-tang)",
+    colorPrimary: "var(--color-lime)",
     colorPrimaryForeground: "var(--color-night)",
     colorForeground: "var(--color-ink)",
     colorMutedForeground: "var(--color-ink-soft)",
-    colorMuted: "var(--color-sun)",
+    colorMuted: "var(--color-mist)",
     colorBackground: "var(--color-paper)",
     colorInput: "var(--color-paper)",
     colorInputForeground: "var(--color-ink)",
@@ -28,10 +28,11 @@ export const clerkAppearance = {
   },
   elements: {
     formButtonPrimary: { borderRadius: "999px", fontWeight: 600, boxShadow: "none", backgroundImage: "none" },
-    // Tangerine is too light to read as text on cream.
+    // Lime is too light to read as text on cream.
     formFieldAction: { color: "var(--color-ink)", textDecoration: "underline" },
     footerActionLink: { color: "var(--color-ink)", fontWeight: 600, textDecoration: "underline" },
     navbarButton: { color: "var(--color-ink)" },
+    menuButton: { color: "var(--color-ink)" },
     profileSectionPrimaryButton: { color: "var(--color-ink)", textDecoration: "underline" },
     formButtonReset: { color: "var(--color-ink)" },
     formResendCodeLink: { color: "var(--color-ink)", textDecoration: "underline" },
@@ -67,7 +68,7 @@ export const profileAppearance = {
   elements: {
     rootBox: { width: "100%" },
     cardBox: { ...bare, borderRadius: "1.75rem", overflow: "hidden", background: "var(--color-paper)" },
-    navbar: { background: "var(--color-sun)" },
+    navbar: { background: "var(--color-mist)", width: "100%", maxWidth: "none" },
     scrollBox: { background: "var(--color-paper)", borderRadius: 0 },
   },
 };

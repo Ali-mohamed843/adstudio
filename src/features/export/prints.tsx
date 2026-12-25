@@ -30,7 +30,7 @@ export function Prints({ prints, type, chatHref, onAgain, onClose }: Props) {
       ref={dialog}
       aria-labelledby="prints-title"
       onClose={onClose}
-      className="m-0 h-dvh max-h-none w-screen max-w-none bg-gold text-ink"
+      className="m-0 h-dvh max-h-none w-screen max-w-none bg-lime-light text-ink"
     >
       <div className="flex min-h-dvh flex-col gap-8 overflow-hidden px-4 pt-7 pb-12 sm:px-[clamp(1rem,4vw,3.5rem)]">
         <div className="flex flex-wrap gap-2.5">
@@ -47,7 +47,7 @@ export function Prints({ prints, type, chatHref, onAgain, onClose }: Props) {
             const { label, width, height } = AD_FORMATS[format];
             return (
               <li key={format} className={cn("animate-swing", HANGING[format].place)} style={{ animationDelay: `${0.1 + index * 0.15}s` }}>
-                <div className={cn("rounded-lg bg-paper p-2.5 pb-3.5 shadow-[0_18px_40px_rgb(46_8_20/0.35)]", HANGING[format].tilt)}>
+                <div className={cn("rounded-lg bg-paper p-2.5 pb-3.5 shadow-[0_18px_40px_rgb(10_26_19/0.35)]", HANGING[format].tilt)}>
                   <Image unoptimized src={url} alt={`The ${label.toLowerCase()} ad`} width={width} height={height} className="w-full rounded-[3px]" />
                   <p className="mt-2.5 text-center font-semibold">{label}</p>
                 </div>

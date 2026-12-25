@@ -7,7 +7,7 @@ export default function TermsPage() {
   return (
     <>
       <h1>Terms</h1>
-      <p className="mt-5.5 rounded-2xl bg-gold px-4.5 py-3.5 font-semibold">This is a draft and not yet a legal document.</p>
+      <p className="mt-5.5 rounded-2xl bg-lime-light px-4.5 py-3.5 font-semibold">This is a draft and not yet a legal document.</p>
       <h2>Images</h2>
       <p>
         One image is one new photo or one change. If a photo fails, the image is returned. Unused images end with each

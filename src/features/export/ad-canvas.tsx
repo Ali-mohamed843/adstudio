@@ -54,7 +54,7 @@ export function AdCanvas({ pictures, format, headline, onMove, className }: Prop
 
   return (
     <div
-      className={cn("relative overflow-hidden bg-sand", className)}
+      className={cn("relative overflow-hidden bg-sage", className)}
       style={{ aspectRatio: `${width} / ${height}`, "--ratio": width / height } as CSSProperties}
     >
       <canvas
@@ -74,7 +74,7 @@ export function AdCanvas({ pictures, format, headline, onMove, className }: Prop
         <span
           aria-hidden
           className={cn(
-            "pointer-events-none absolute inset-y-0 left-1/2 border-l-2 border-dashed border-gold transition-opacity",
+            "pointer-events-none absolute inset-y-0 left-1/2 border-l-2 border-dashed border-lime-light transition-opacity",
             atMiddle ? "opacity-100" : "opacity-40",
           )}
         />

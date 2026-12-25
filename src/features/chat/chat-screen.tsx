@@ -99,7 +99,7 @@ export function ChatScreen(props: Props) {
             type="button"
             aria-label={`See the ${kept.total} kept photos`}
             onClick={() => setPane("photos")}
-            className="flex min-h-11.5 items-center gap-1.5 rounded-full bg-gold px-3.5 font-bold text-ink md:hidden"
+            className="flex min-h-11.5 items-center gap-1.5 rounded-full bg-lime-light px-3.5 font-bold text-ink md:hidden"
           >
             <Images className="size-4.5" aria-hidden />
             {kept.total}
@@ -148,7 +148,7 @@ export function ChatScreen(props: Props) {
       <aside
         aria-label="Photos in this chat"
         className={cn(
-          "w-full shrink-0 overflow-y-auto bg-sun p-5 transition-colors duration-900 md:block md:w-72 lg:w-80 xl:w-93 dark-room:bg-stage",
+          "w-full shrink-0 overflow-y-auto bg-mist p-5 transition-colors duration-900 md:block md:w-72 lg:w-80 xl:w-93 dark-room:bg-stage",
           pane === "photos" ? "block" : "hidden",
         )}
       >
@@ -176,7 +176,7 @@ export function ChatScreen(props: Props) {
 
 function NoImagesLeft({ renews }: { renews: string }) {
   return (
-    <div className="mb-3 flex animate-rise flex-wrap items-center gap-3.5 rounded-[1.375rem] bg-gold px-4.5 py-4 text-ink">
+    <div className="mb-3 flex animate-rise flex-wrap items-center gap-3.5 rounded-[1.375rem] bg-lime-light px-4.5 py-4 text-ink">
       <p className="flex-[1_1_15rem]">
         <span className="block text-lg font-semibold">No images left</span>
         You can still talk, download and add headlines. New images arrive {renews}.

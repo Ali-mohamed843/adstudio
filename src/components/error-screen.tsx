@@ -20,7 +20,7 @@ export function ErrorScreen({ error, reset }: Props) {
         </div>
         {error.digest && <p className="text-sm">Error reference: {error.digest}</p>}
       </div>
-      <div className="relative min-h-95 flex-[1_1_26rem] overflow-hidden rounded-bl-wall">
+      <div className="relative m-4 min-h-95 flex-[1_1_24rem] overflow-hidden rounded-slab">
         <Image src="/studio/dusk.webp" alt="" fill sizes="50vw" className="scale-105 object-cover blur-[5px] brightness-55" />
       </div>
     </div>

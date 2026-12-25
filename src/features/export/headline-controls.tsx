@@ -15,11 +15,11 @@ const ALIGNMENTS = [
 ] as const;
 const INKS = [
   { name: "Cream", hex: "#fff7e8" },
-  { name: "Yellow", hex: "#ffc94d" },
+  { name: "Lime", hex: "#c8ff2e" },
   { name: "Tangerine", hex: "#ff6a2b" },
-  { name: "Wine", hex: "#2e0814" },
+  { name: "Pine", hex: "#10261d" },
 ];
-const [CREAM, , , WINE] = INKS;
+const [CREAM, , , PINE] = INKS;
 
 type Props = {
   headline: Headline;
@@ -136,7 +136,7 @@ export function HeadlineControls({ headline, format, shotIn, onChange, onMove }:
   );
 }
 
-const boxFor = (ink: string) => (ink === WINE.hex ? CREAM.hex : WINE.hex);
+const boxFor = (ink: string) => (ink === PINE.hex ? CREAM.hex : PINE.hex);
 
 function Group({ legend, className, children }: { legend: string; className: string; children: ReactNode }) {
   return (
@@ -170,7 +170,7 @@ function Slider({ label, onChange, ...input }: SliderProps) {
         type="range"
         {...input}
         onChange={(event) => onChange(event.target.valueAsNumber)}
-        className="block h-11 w-full accent-tang"
+        className="block h-11 w-full accent-pine"
       />
     </label>
   );

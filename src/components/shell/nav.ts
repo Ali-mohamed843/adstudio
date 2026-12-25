@@ -1,13 +1,13 @@
 import { CreditCard, Images, MessageSquare, Users } from "lucide-react";
 
-/** The four places that are always one press away, in the rail and in the dock on phones. */
+/** The four places that are always one press away, in the dock and in an open chat's rail. */
 export const NAV = [
-  { href: "/chats", label: "All chats", icon: MessageSquare },
-  { href: "/photos", label: "All photos", icon: Images },
+  { href: "/chats", label: "Chats", icon: MessageSquare },
+  { href: "/photos", label: "Photos", icon: Images },
   { href: "/workspace", label: "Team", icon: Users },
-  { href: "/plan", label: "Plan and images", icon: CreditCard },
+  { href: "/plan", label: "Plan", icon: CreditCard },
 ] as const;
 
-/** "/chats" is only the list itself: one open chat has its own row in the rail. */
+/** Below "/chats" only the full list counts: a new chat and an open one have their own link. */
 export const isCurrent = (href: string, pathname: string) =>
-  pathname === href || (href !== "/chats" && pathname.startsWith(`${href}/`));
+  pathname === href || (href === "/chats" ? pathname === "/chats/all" : pathname.startsWith(`${href}/`));

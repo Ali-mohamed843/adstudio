@@ -7,7 +7,7 @@ export default function PrivacyPage() {
   return (
     <>
       <h1>Privacy</h1>
-      <p className="mt-5.5 rounded-2xl bg-gold px-4.5 py-3.5 font-semibold">This is a draft and not yet a legal document.</p>
+      <p className="mt-5.5 rounded-2xl bg-lime-light px-4.5 py-3.5 font-semibold">This is a draft and not yet a legal document.</p>
       <h2>What we store</h2>
       <p>
         Your name, email and team membership, the product photos you upload, the messages and headlines you write, the

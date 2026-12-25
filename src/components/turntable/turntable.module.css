@@ -1,0 +1,89 @@
+/*
+ * A round table seen from slightly above, with photos standing on it.
+ *
+ * Only --turn changes: how many places the table has turned. The browser moves it (it is a
+ * registered number, so it can be animated), and everything below follows from it.
+ * A page can move the table with --table-stand (its size), --table-middle and --table-foot.
+ * --i is a stand's own place, --count how many there are, --step the angle between two.
+ */
+@property --turn {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.stage {
+  --flat: 0.42;
+  --stand: var(--table-stand, min(54vw, 33dvh));
+  --reach: calc(var(--stand) * 1.2);
+  --middle: var(--table-middle, 50%);
+  --foot: var(--table-foot, 12.5rem);
+  touch-action: pan-y;
+  user-select: none;
+  cursor: grab;
+  transition: --turn 0.9s cubic-bezier(0.2, 0.9, 0.25, 1);
+  animation: arrive 1.5s cubic-bezier(0.15, 0.85, 0.25, 1) backwards;
+}
+
+@media (min-width: 64rem) {
+  .stage {
+    --stand: var(--table-stand, min(25vw, 40dvh));
+    --middle: var(--table-middle, 67%);
+    --foot: var(--table-foot, 12.8rem);
+  }
+}
+
+.live {
+  cursor: grabbing;
+  transition: none;
+}
+
+.stand {
+  /* Places from the front, the short way round. */
+  --d: calc(mod(var(--i) - var(--turn) + var(--count) / 2, var(--count)) - var(--count) / 2);
+  --far: max(var(--d), -1 * var(--d));
+  --angle: calc(var(--d) * var(--step));
+  --back: calc(1 - cos(var(--angle)));
+  --size: calc(1 / (1 + 0.42 * var(--back)));
+  left: calc(var(--middle) - var(--stand) / 2);
+  bottom: var(--foot);
+  width: var(--stand);
+  z-index: calc(100 - round(var(--back) * 40));
+  /* With many chats, the rest wait out of sight and come in behind the front one. */
+  opacity: calc((2.6 - var(--far)) * 5);
+  visibility: visible;
+  transform-origin: 50% 100%;
+  transform: translate(
+      calc(sin(var(--angle)) * var(--reach) * var(--size)),
+      calc(var(--back) * var(--reach) * var(--flat) * -1)
+    )
+    scale(var(--size)) perspective(62rem) rotateY(calc(sin(var(--angle)) * 38deg));
+  filter: brightness(calc(1 - var(--back) * 0.09));
+}
+
+.away {
+  pointer-events: none;
+}
+
+.disc {
+  left: var(--middle);
+  bottom: calc(var(--foot) + var(--reach) * var(--flat) - var(--stand) * 1.24);
+  width: calc(var(--stand) * 2.48);
+  translate: -50% 0;
+  scale: 1 0.47;
+}
+
+.ticks {
+  transform: rotate(calc(var(--turn) * var(--step) * -1));
+}
+
+/* The front photo shines back from the table. */
+.shine {
+  mask-image: radial-gradient(46% 9% at 50% 100%, rgb(0 0 0 / 0.6), transparent);
+}
+
+@keyframes arrive {
+  from {
+    --turn: var(--from);
+  }
+}

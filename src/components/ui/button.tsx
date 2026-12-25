@@ -2,9 +2,9 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 
 const variants = {
-  primary: "bg-tang text-night hover:bg-tang-light",
-  secondary: "outline-line hover:bg-tang/15 aria-pressed:bg-ink aria-pressed:text-lamp",
-  dark: "bg-ink text-lamp hover:bg-plum",
+  primary: "bg-lime text-night hover:bg-lime-light",
+  secondary: "outline-line hover:bg-current/10 aria-pressed:bg-ink aria-pressed:text-lamp",
+  dark: "bg-ink text-lamp hover:bg-pine",
   danger: "bg-danger text-paper hover:opacity-90",
 };
 

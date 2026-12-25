@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-/** The space around an ordinary page. The bottom leaves room for the dock on phones. */
+/** The space around an ordinary page. The bottom leaves room for the dock. */
 export function Page({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn("px-4 pt-6 pb-28 sm:px-8 md:pt-10 md:pb-14 lg:px-14", className)}>{children}</div>
+    <div className={cn("px-4 pt-6 pb-28 sm:px-8 md:pt-10 lg:px-14 lg:pb-32", className)}>{children}</div>
   );
 }
 
