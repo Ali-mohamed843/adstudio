@@ -18,6 +18,8 @@ const nextConfig: NextConfig = {
     { source: "/projects/:path*", destination: "/chats/:path*", permanent: false },
   ],
   poweredByHeader: false,
+  // A phone lamp moves about thirty times a second. In the terminal it would bury everything else.
+  logging: { incomingRequests: { ignore: [/\/lamp\/[^/]+\/light/] } },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

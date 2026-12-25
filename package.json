@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:phone": "tsx scripts/phone-link.ts",
     "build": "next build",
     "build:vercel": "tsx scripts/build-vercel.ts",
     "start": "next start",
@@ -31,6 +32,7 @@
     "react-dom": "19.3.1",
     "server-only": "^0.0.1",
     "tailwind-merge": "^3.7.3",
+    "uqr": "0.1.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -43,6 +45,7 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "prisma": "7.10.1",
+    "selfsigned": "5.5.0",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.16",
     "typescript": "^5",
