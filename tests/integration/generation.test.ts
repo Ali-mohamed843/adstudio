@@ -21,7 +21,8 @@ vi.mock("@/server/generation/image-provider", async (original) => ({
 const { getDb } = await import("@/server/db/client");
 const { getCreditBalance } = await import("@/server/credits/credits");
 const { ImageError } = await import("@/server/generation/image-provider");
-const { failStuckJobs, listJobs, runJob, startGeneration } = await import("@/server/generation/jobs");
+const { failStuckJobs, runJob, startEdit, startGeneration } = await import("@/server/generation/jobs");
+const { getStudio, listJobs } = await import("@/server/generation/versions");
 const { createProject } = await import("@/server/projects/projects");
 const { ensureWorkspace } = await import("@/server/workspaces/workspaces");
 
@@ -155,4 +156,70 @@ it("does not let another workspace use or see the project", async () => {
   await start();
   expect(await startGeneration(outsider, request())).toMatchObject({ ok: false });
   expect(await listJobs(outsider, projectId)).toEqual([]);
+});
+
+async function firstAd() {
+  await runJob(await start({ count: 1 }));
+  return (await listJobs(owner, projectId))[0].ads[0].id;
+}
+async function edit(versionId: string, instruction: string, requestId = randomUUID()) {
+  const result = await startEdit(owner, { requestId, versionId, instruction });
+  if (!result.ok) throw new Error(result.message);
+  await runJob(result.jobId);
+  return result.versionId;
+}
+
+it("keeps every version, and branches when someone goes back to the first", async () => {
+  const v1 = await firstAd();
+  const v2 = await edit(v1, "warmer");
+  const v3 = await edit(v2, "closer");
+  const v4 = await edit(v3, "add shells");
+  const v5 = await edit(v1, "night");
+
+  const deep = await getStudio(owner, { projectId, versionId: v4 });
+  expect(deep?.path.map((v) => v.id)).toEqual([v1, v2, v3, v4]);
+  const branch = await getStudio(owner, { projectId, versionId: v5 });
+  expect(branch?.path.map((v) => v.id)).toEqual([v1, v5]);
+  expect(branch?.versions.map((v) => v.id)).toEqual([v1, v2, v3, v4, v5]);
+  expect(await listJobs(owner, projectId)).toHaveLength(1); // Edits stay out of the project page.
+  expect(await balance()).toBe(5);
+});
+
+it("edits with the detailed model, from the chosen version, with the product photo as reference", async () => {
+  const v1 = await firstAd();
+  storage.loadImage.mockImplementation(async ({ publicId }) => Buffer.from(publicId));
+  await edit(v1, "warmer");
+  const sent = provider.mock.lastCall![0] as ImageRequest;
+  expect(sent.model).toBe("detail");
+  expect(sent.images).toHaveLength(2);
+  expect(sent.images[0].toString()).toContain(v1);
+  expect(sent.prompt).toContain("warmer");
+});
+
+it("still edits after the product photo was removed", async () => {
+  const v1 = await firstAd();
+  await db.productPhoto.delete({ where: { id: photoId } });
+  await edit(v1, "warmer");
+  expect((provider.mock.lastCall![0] as ImageRequest).images).toHaveLength(1);
+});
+
+it("makes one version when the same message is sent 5 times", async () => {
+  const v1 = await firstAd();
+  const requestId = randomUUID();
+  const ids = await Promise.all(Array.from({ length: 5 }, () => edit(v1, "warmer", requestId)));
+  expect(new Set(ids).size).toBe(1);
+  expect(await balance()).toBe(8);
+});
+
+it("refuses to edit an unfinished ad or another workspace's ad", async () => {
+  await start({ count: 1 });
+  const pending = (await listJobs(owner, projectId))[0].ads[0].id;
+  const input = { requestId: randomUUID(), versionId: pending, instruction: "warmer" };
+  expect(await startEdit(owner, input)).toMatchObject({ ok: false });
+
+  const v1 = await firstAd();
+  const outsider = { workspaceId: `org_${randomUUID()}`, userId: "user_outsider", isAdmin: true };
+  await ensureWorkspace(outsider.workspaceId);
+  expect(await startEdit(outsider, { ...input, versionId: v1 })).toMatchObject({ ok: false });
+  expect(await getStudio(outsider, { projectId, versionId: v1 })).toBeNull();
 });

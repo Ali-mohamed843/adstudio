@@ -3,15 +3,26 @@
 import { refresh } from "next/cache";
 import { after } from "next/server";
 import { requireWorkspace } from "@/server/auth/session";
-import { runJob, startGeneration, type StartResult } from "@/server/generation/jobs";
-import { generateSchema } from "./schemas";
+import { runJob, startEdit, startGeneration, type StartResult } from "@/server/generation/jobs";
+import { editSchema, generateSchema } from "./schemas";
 
 export async function generateAdsAction(input: unknown): Promise<StartResult> {
   const ctx = await requireWorkspace();
   const parsed = generateSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
-  const result = await startGeneration(ctx, parsed.data);
+  return runAfterResponse(await startGeneration(ctx, parsed.data));
+}
+
+export async function editAdAction(input: unknown): Promise<StartResult> {
+  const ctx = await requireWorkspace();
+  const parsed = editSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+
+  return runAfterResponse(await startEdit(ctx, parsed.data));
+}
+
+function runAfterResponse(result: StartResult): StartResult {
   if (result.ok) {
     // Runs for repeats too: if the first request died before starting the job, this one does.
     after(() => runJob(result.jobId));

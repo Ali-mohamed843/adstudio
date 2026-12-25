@@ -111,6 +111,13 @@ enum AdFormat {
   LANDSCAPE
 }
 
+enum JobKind {
+  /// New ads from the product photo.
+  GENERATE
+  /// One changed copy of an existing ad.
+  EDIT
+}
+
 enum JobStatus {
   QUEUED
   RUNNING
@@ -126,6 +133,11 @@ model GenerationJob {
   requestId       String    @db.Uuid
   /// Null once the photo was removed. The finished ads stay.
   photoId         String?   @db.Uuid
+  kind            JobKind   @default(GENERATE)
+  /// The ad an EDIT starts from. Null for GENERATE.
+  sourceId        String?   @db.Uuid
+  /// The first ad of that chain, so one query finds a whole version history.
+  rootId          String?   @db.Uuid
   prompt          String    @db.VarChar(1000)
   format          AdFormat
   status          JobStatus @default(QUEUED)
@@ -136,11 +148,15 @@ model GenerationJob {
   workspace Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
   project   Project       @relation(fields: [projectId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
   photo     ProductPhoto? @relation(fields: [photoId], references: [id], onDelete: SetNull)
-  versions  AdVersion[]
+  source    AdVersion?    @relation("Source", fields: [sourceId], references: [id], onDelete: Restrict)
+  root      AdVersion?    @relation("Root", fields: [rootId], references: [id], onDelete: Restrict)
+  versions  AdVersion[]   @relation("Result")
 
   @@unique([workspaceId, requestId])
   @@index([projectId, createdAt(sort: Desc)])
   @@index([workspaceId, status, createdAt])
+  @@index([rootId])
+  @@index([sourceId])
 }
 
 enum VersionStatus {
@@ -168,8 +184,11 @@ model AdVersion {
   createdAt   DateTime      @default(now()) @db.Timestamptz(3)
   settledAt   DateTime?     @db.Timestamptz(3)
 
-  job     GenerationJob @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  job     GenerationJob @relation("Result", fields: [jobId], references: [id], onDelete: Restrict)
   project Project       @relation(fields: [projectId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+
+  edits  GenerationJob[] @relation("Source")
+  family GenerationJob[] @relation("Root")
 
   @@unique([jobId, index])
   @@index([projectId, createdAt(sort: Desc)])

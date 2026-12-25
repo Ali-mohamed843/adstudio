@@ -13,3 +13,13 @@ export const generateSchema = z.object({
   format: z.enum(Object.keys(AD_FORMATS) as [AdFormatId, ...AdFormatId[]]),
   count: z.number().int().min(1).max(MAX_VARIATIONS),
 });
+
+export const editSchema = z.object({
+  requestId: z.uuid(),
+  versionId: z.uuid(),
+  instruction: z
+    .string()
+    .trim()
+    .min(3, "Say what to change in a few words.")
+    .max(SCENE_MAX, `Keep the message under ${SCENE_MAX} characters.`),
+});
