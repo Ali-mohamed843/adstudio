@@ -40,6 +40,7 @@
   --radius-panel: 1.75rem;
   /* The one large corner that marks the picture or panel that matters most. */
   --radius-sweep: 5.5rem;
+  --radius-wall: 11.25rem;
 
   --ease-spring: cubic-bezier(0.2, 1.6, 0.4, 1);
   --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -80,10 +81,10 @@
   /* New light spreads over the old picture. */
   @keyframes spread {
     from {
-      clip-path: circle(0% at 30% 32%);
+      clip-path: circle(0% at var(--light-from, 30% 32%));
     }
     to {
-      clip-path: circle(150% at 30% 32%);
+      clip-path: circle(150% at var(--light-from, 30% 32%));
     }
   }
   @keyframes scan {

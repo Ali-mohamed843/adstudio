@@ -147,6 +147,11 @@ async function grantFreeCredits(ctx: WorkspaceContext, now: Date): Promise<void>
   });
 }
 
+/** False for a further team of someone whose free images already go to their first one. */
+export async function getsFreeCredits(workspaceId: string): Promise<boolean> {
+  return (await getDb().freeCreditClaim.count({ where: { workspaceId } })) > 0;
+}
+
 export async function getCreditBalance(ctx: WorkspaceContext, now = new Date()): Promise<number> {
   const read = () =>
     getDb().workspace.findUniqueOrThrow({

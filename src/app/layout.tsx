@@ -1,7 +1,7 @@
 import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { Anybody, Instrument_Sans } from "next/font/google";
-import { clerkAppearance } from "@/components/clerk-appearance";
+import { clerkAppearance, clerkWords } from "@/components/clerk-appearance";
 import "./globals.css";
 
 const anybody = Anybody({ variable: "--font-anybody", subsets: ["latin"], axes: ["wdth"] });
@@ -16,7 +16,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${anybody.variable} ${instrument.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
-        <ClerkProvider appearance={clerkAppearance}>{children}</ClerkProvider>
+        <ClerkProvider appearance={clerkAppearance} localization={clerkWords}>{children}</ClerkProvider>
       </body>
     </html>
   );

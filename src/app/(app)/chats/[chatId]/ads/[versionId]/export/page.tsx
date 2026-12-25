@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { Page } from "@/components/page";
 import { ExportEditor } from "@/features/export/export-editor";
 import { requireWorkspace } from "@/server/auth/session";
 import { getCreditBalance } from "@/server/credits/credits";
@@ -28,17 +28,8 @@ export default async function ExportPage({ params }: PageProps<"/chats/[chatId]/
   if (!project || !data) notFound();
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Link
-          href={`/chats/${project.id}`}
-          className="font-medium text-cobalt underline underline-offset-2"
-        >
-          Back to the chat
-        </Link>
-        <h1 className="mt-1 text-3xl font-bold">Headline and download</h1>
-      </div>
+    <Page>
       <ExportEditor projectId={project.id} projectName={project.name} credits={credits} data={data} />
-    </div>
+    </Page>
   );
 }

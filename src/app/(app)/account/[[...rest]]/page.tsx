@@ -1,6 +1,8 @@
-import { OrganizationSwitcher, UserProfile } from "@clerk/nextjs";
+import { OrganizationSwitcher, SignOutButton, UserProfile } from "@clerk/nextjs";
 import type { Metadata } from "next";
+import { profileAppearance } from "@/components/clerk-appearance";
 import { Page, PageHeading } from "@/components/page";
+import { Button } from "@/components/ui/button";
 import { requireWorkspace } from "@/server/auth/session";
 
 export const metadata: Metadata = { title: "Your account" };
@@ -17,8 +19,11 @@ export default async function AccountPage() {
           afterCreateOrganizationUrl="/chats"
           afterLeaveOrganizationUrl="/choose-workspace"
         />
+        <SignOutButton redirectUrl="/">
+          <Button variant="secondary">Sign out</Button>
+        </SignOutButton>
       </PageHeading>
-      <UserProfile path="/account" routing="path" />
+      <UserProfile path="/account" routing="path" appearance={profileAppearance} />
     </Page>
   );
 }

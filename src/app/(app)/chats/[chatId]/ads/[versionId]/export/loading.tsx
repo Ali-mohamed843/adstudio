@@ -1,13 +1,21 @@
+import { Page } from "@/components/page";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export default function Loading() {
+export default function ExportLoading() {
   return (
-    <div className="space-y-6" aria-busy>
-      <Skeleton className="h-16 w-64" />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <Skeleton className="aspect-square" />
-        <Skeleton className="h-80" />
+    <Page>
+      <p role="status" className="sr-only">
+        Loading the ad
+      </p>
+      <Skeleton className="mb-6 h-12 max-w-2xl rounded-full" />
+      <div className="flex flex-wrap items-start gap-8">
+        <Skeleton className="aspect-square max-w-152 flex-[1.5_1_20rem] rounded-bl-[6.875rem]" />
+        <div className="flex flex-[1_1_18rem] flex-col gap-5">
+          {[0, 1, 2, 3].map((row) => (
+            <Skeleton key={row} className="h-20" />
+          ))}
+        </div>
       </div>
-    </div>
+    </Page>
   );
 }

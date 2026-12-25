@@ -42,7 +42,7 @@ export async function getMemberNames(userIds: string[]): Promise<(userId: string
   return (userId) => names.get(userId) ?? UNKNOWN;
 }
 
-export type TeamMember = { userId: string; name: string; isAdmin: boolean };
+export type TeamMember = { userId: string; name: string; email: string; isAdmin: boolean };
 
 export async function listTeam(workspaceId: string): Promise<TeamMember[]> {
   const { data } = await (await clerkClient()).organizations.getOrganizationMembershipList({
@@ -51,7 +51,69 @@ export async function listTeam(workspaceId: string): Promise<TeamMember[]> {
     limit: TEAM_LIMIT,
   });
   return data.flatMap(({ publicUserData: user, role }) =>
-    user ? [{ userId: user.userId, name: fullName(user), isAdmin: role === "org:admin" }] : [],
+    user
+      ? [
+          {
+            userId: user.userId,
+            name: fullName({ ...user, identifier: user.identifier.split("@")[0] }),
+            email: user.identifier,
+            isAdmin: role === "org:admin",
+          },
+        ]
+      : [],
+  );
+}
+
+export type TeamInvite = { id: string; email: string };
+
+/** Invitations that were sent and not accepted yet. Each one holds a place on the team. */
+export async function listTeamInvites(workspaceId: string): Promise<TeamInvite[]> {
+  const { data } = await (await clerkClient()).organizations.getOrganizationInvitationList({
+    organizationId: workspaceId,
+    status: ["pending"],
+    limit: TEAM_LIMIT,
+  });
+  return data.map(({ id, emailAddress }) => ({ id, email: emailAddress.toLowerCase() }));
+}
+
+/** Runs one change and says whether Clerk accepted it. */
+async function attempt(event: string, change: () => Promise<unknown>): Promise<boolean> {
+  try {
+    await change();
+    return true;
+  } catch (cause) {
+    const code = isClerkAPIResponseError(cause) ? cause.errors[0]?.code : (cause as Error).name;
+    console.error(event, { code });
+    return false;
+  }
+}
+
+export async function setTeamRole(workspaceId: string, userId: string, isAdmin: boolean): Promise<boolean> {
+  const { organizations } = await clerkClient();
+  return attempt("members.role_failed", () =>
+    organizations.updateOrganizationMembership({
+      organizationId: workspaceId,
+      userId,
+      role: isAdmin ? "org:admin" : "org:member",
+    }),
+  );
+}
+
+export async function removeFromTeam(workspaceId: string, userId: string): Promise<boolean> {
+  const { organizations } = await clerkClient();
+  return attempt("members.remove_failed", () =>
+    organizations.deleteOrganizationMembership({ organizationId: workspaceId, userId }),
+  );
+}
+
+export async function revokeTeamInvite(workspaceId: string, invitationId: string, byUserId: string): Promise<boolean> {
+  const { organizations } = await clerkClient();
+  return attempt("members.revoke_failed", () =>
+    organizations.revokeOrganizationInvitation({
+      organizationId: workspaceId,
+      invitationId,
+      requestingUserId: byUserId,
+    }),
   );
 }
 
