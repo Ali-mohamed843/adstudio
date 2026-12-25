@@ -9,9 +9,9 @@ Next.js (App Router), Clerk, Prisma with PostgreSQL, Cloudinary, OpenAI.
 ## Requirements
 
 - Node.js 24.11 or newer
-- Docker, for the integration tests only
+- Docker, for the integration tests and the optional local database
 - A Clerk application with Organizations enabled and membership required
-- A PostgreSQL database (Prisma Postgres)
+- A PostgreSQL database: Prisma Postgres, or the local `dev-db` from `docker compose up -d`
 - A Cloudinary account
 
 ## Run locally
