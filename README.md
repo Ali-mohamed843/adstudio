@@ -8,19 +8,38 @@ Next.js (App Router), Clerk, Prisma with PostgreSQL, Cloudinary, OpenAI.
 
 ## Requirements
 
-- Node.js 24 or newer
-- npm
+- Node.js 24.11 or newer
+- Docker, for the integration tests and the optional local database
+- A Clerk application with Organizations enabled and membership required
+- A PostgreSQL database: Prisma Postgres, or the local `dev-db` from `docker compose up -d`
 
 ## Run locally
 
 ```bash
 npm install
+cp .env.example .env.local   # then fill in the values
+npm run db:deploy
 npm run dev
 ```
 
 ## Checks
 
 ```bash
-npm run check   # lint, types and tests
+npm run db:test   # start and migrate the disposable test database
+npm run check     # lint, types and tests
 npm run build
 ```
+
+## Where code goes
+
+| Folder | Holds |
+|---|---|
+| `src/app` | Routes only: pages, layouts, loading and error states |
+| `src/features/<name>` | Interface and server actions for one feature |
+| `src/components` | Interface shared by several features |
+| `src/server/<domain>` | Business rules and data access, never sent to the browser |
+| `src/config` | Product limits and settings shared by browser and server |
+| `prisma` | Database schema and migrations |
+| `tests` | Unit and integration tests |
+
+Each outside service has one owner: `src/server/db` for the database and `src/server/config/env.ts` for environment variables. Lint fails when interface code reaches past `src/server` to the database.

@@ -1,26 +1,52 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * The only place colours, type and radii are defined.
+ * The palette comes from a photo set: a cool studio floor, white paper, and the
+ * coloured backdrops a product is shot against. Cobalt is reserved for actions.
+ */
+@theme {
+  --color-floor: #e6e9ec;
+  --color-paper: #ffffff;
+  --color-ink: #15202e;
+  --color-ink-soft: #52606f;
+  --color-edge: #c9d0d7;
+  --color-cobalt: #2743d2;
+  --color-cobalt-deep: #1b30a3;
+  --color-cobalt-wash: #e4e8fb;
+  --color-danger: #b3261e;
+  --color-danger-wash: #fbe9e7;
+
+  --color-set-butter: #f2c94c;
+  --color-set-moss: #47735a;
+  --color-set-coral: #ec6a5b;
+  --color-set-sky: #8cbbe0;
+
+  --font-sans: var(--font-schibsted);
+
+  --radius-control: 0.5rem;
+  --radius-panel: 1rem;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--color-floor);
+  color: var(--color-ink);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-cobalt);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
