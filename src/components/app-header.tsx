@@ -17,6 +17,9 @@ export function AppHeader({ credits }: { credits: ReactNode }) {
           <Link href="/workspace" className="inline-flex min-h-11 items-center rounded-control px-3 hover:bg-floor">
             Team
           </Link>
+          <Link href="/plan" className="inline-flex min-h-11 items-center rounded-control px-3 hover:bg-floor">
+            Plan
+          </Link>
         </nav>
         <div className="ml-auto flex min-h-11 items-center gap-3">
           {credits}

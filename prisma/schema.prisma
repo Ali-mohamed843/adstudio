@@ -9,12 +9,26 @@ datasource db {
 
 /// A team workspace. The id is the Clerk organization id, so there is no second
 /// identifier to keep in sync. Names, members and roles stay in Clerk.
+/// Matches PlanId in src/config/plans.ts.
+enum PlanId {
+  free
+  pro
+  team
+}
+
 model Workspace {
-  id            String   @id
-  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  id              String    @id
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
   /// Always equal to the sum of this workspace's CreditEntry rows. Changed only by
   /// src/server/credits, under a row lock. A CHECK constraint forbids a negative balance.
-  creditBalance Int      @default(0)
+  creditBalance   Int       @default(0)
+  /// A copy of the subscription in Clerk. Changed only by src/server/billing.
+  plan            PlanId    @default(free)
+  /// The paid period whose credits were granted. Null on the free plan.
+  planPeriodStart DateTime? @db.Timestamptz(3)
+  planPeriodEnd   DateTime? @db.Timestamptz(3)
+  /// The last renewal could not be paid. No new credits until it is.
+  planPastDue     Boolean   @default(false)
 
   projects      Project[]
   creditEntries CreditEntry[]

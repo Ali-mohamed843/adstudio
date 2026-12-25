@@ -95,6 +95,31 @@ export async function startPeriod(
   return record(tx, { workspaceId, kind: "GRANT", key, amount: credits });
 }
 
+/** Adds credits to the running period without ending unused ones, for an upgrade. Safe to repeat. */
+export function addToPeriod(
+  tx: Tx,
+  input: { workspaceId: string; period: string; credits: number },
+): Promise<boolean> {
+  return record(tx, {
+    workspaceId: input.workspaceId,
+    kind: "GRANT",
+    key: `grant:${input.period}`,
+    amount: input.credits,
+  });
+}
+
+/** Ends the unused credits of a period that nothing follows. Safe to repeat. */
+export async function endPeriod(tx: Tx, input: { workspaceId: string; period: string }): Promise<void> {
+  const leftover = await lockBalance(tx, input.workspaceId);
+  if (leftover === 0) return;
+  await record(tx, {
+    workspaceId: input.workspaceId,
+    kind: "EXPIRE",
+    key: `end:${input.period}`,
+    amount: -leftover,
+  });
+}
+
 /**
  * Free credits arrive the first time someone uses the workspace in a calendar month (UTC),
  * so no scheduled job has to run on time. One person funds one workspace only.
@@ -114,16 +139,22 @@ async function grantFreeCredits(ctx: WorkspaceContext, now: Date): Promise<void>
   }
   if (!(await db.freeCreditClaim.findUnique({ where: { workspaceId }, select: { userId: true } }))) return;
 
-  await db.$transaction((tx) =>
-    startPeriod(tx, { workspaceId, period, credits: PLANS.free.monthlyCredits }),
-  );
+  await db.$transaction(async (tx) => {
+    await lockBalance(tx, workspaceId);
+    // Read again under the lock: a payment may have arrived since, and its credits must stay.
+    const { plan } = await tx.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: { plan: true } });
+    if (plan === "free") await startPeriod(tx, { workspaceId, period, credits: PLANS.free.monthlyCredits });
+  });
 }
 
 export async function getCreditBalance(ctx: WorkspaceContext, now = new Date()): Promise<number> {
+  const read = () =>
+    getDb().workspace.findUniqueOrThrow({
+      where: { id: ctx.workspaceId },
+      select: { creditBalance: true, plan: true },
+    });
+  const workspace = await read();
+  if (workspace.plan !== "free") return workspace.creditBalance;
   await grantFreeCredits(ctx, now);
-  const { creditBalance } = await getDb().workspace.findUniqueOrThrow({
-    where: { id: ctx.workspaceId },
-    select: { creditBalance: true },
-  });
-  return creditBalance;
+  return (await read()).creditBalance;
 }
