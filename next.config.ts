@@ -12,6 +12,11 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   headers: async () => [{ source: "/(.*)", headers: securityHeaders }],
+  // The first version's addresses, still used by old links and sign-in settings.
+  redirects: async () => [
+    { source: "/dashboard", destination: "/chats", permanent: false },
+    { source: "/projects/:path*", destination: "/chats/:path*", permanent: false },
+  ],
   poweredByHeader: false,
   cacheComponents: true,
   partialPrefetching: true,

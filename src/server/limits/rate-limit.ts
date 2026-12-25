@@ -6,7 +6,7 @@ import { getDb } from "@/server/db/client";
  * Stops scripts, not people: a person working fast stays far below these numbers.
  * Credits limit the cost of images; this limits the load on the database and other services.
  */
-const LIMITS = { image: 20, upload: 40, project: 20, headline: 90 }; // Per person and minute.
+const LIMITS = { image: 20, upload: 40, project: 20, headline: 90, message: 60, people: 20 }; // Per person and minute.
 
 export const TOO_FAST = "That’s a lot of requests at once. Wait a minute and try again.";
 

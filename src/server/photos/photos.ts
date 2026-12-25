@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { PHOTO_FORMATS, PHOTO_LIMITS, PHOTO_MESSAGES } from "@/config/uploads";
 import type { WorkspaceContext } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
-import { getProject } from "@/server/projects/projects";
+import { getProject, openTo, touchProject } from "@/server/projects/projects";
 import {
   deleteImage,
   imageUrl,
@@ -28,7 +28,7 @@ export type ProductPhotoView = {
 
 export type PhotoResult<T = object> = ({ ok: true } & T) | { ok: false; message: string };
 
-const PROJECT_GONE = "This project no longer exists.";
+const PROJECT_GONE = "This chat no longer exists, or you’re not in it.";
 const UPLOAD_EXPIRED = "This upload has expired. Choose the photo again.";
 const ABANDONED_AFTER_MS = 24 * 60 * 60_000; // Cloudinary refuses the signature after an hour.
 const PREVIEW_WIDTH = 800;
@@ -39,7 +39,7 @@ function folder(ctx: WorkspaceContext, projectId: string) {
 
 export async function listPhotos(ctx: WorkspaceContext, projectId: string): Promise<ProductPhotoView[]> {
   const photos = await getDb().productPhoto.findMany({
-    where: { projectId, workspaceId: ctx.workspaceId },
+    where: { projectId, project: openTo(ctx) },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: PHOTO_LIMITS.perProject,
   });
@@ -85,7 +85,7 @@ export async function confirmPhoto(
   const { projectId, publicId } = input;
   // Only addresses this server issued for this workspace and project can be attached to it.
   if (!publicId.startsWith(folder(ctx, projectId))) {
-    return { ok: false, message: "This upload doesn’t belong to the project." };
+    return { ok: false, message: "This upload doesn’t belong to this chat." };
   }
 
   // Read before the transaction: no lock is held while waiting for another service.
@@ -100,11 +100,9 @@ export async function confirmPhoto(
 
   const rejected = await getDb().$transaction(async (tx) => {
     // Uploads to one project take turns here, so two cannot both see the last free place.
-    const locked = await tx.$queryRaw<{ id: string }[]>`
-      SELECT "id" FROM "Project"
-      WHERE "id" = ${projectId}::uuid AND "workspaceId" = ${ctx.workspaceId} AND "archivedAt" IS NULL
-      FOR UPDATE`;
-    if (locked.length === 0) return PROJECT_GONE;
+    await tx.$queryRaw`SELECT "id" FROM "Project" WHERE "id" = ${projectId}::uuid FOR UPDATE`;
+    const open = await tx.project.findFirst({ where: { ...openTo(ctx), id: projectId }, select: { id: true } });
+    if (!open) return PROJECT_GONE;
 
     // Checked before the limit, so repeating the request that took the last place still succeeds.
     if (await tx.productPhoto.findUnique({ where: { publicId }, select: { id: true } })) return null;
@@ -117,6 +115,7 @@ export async function confirmPhoto(
     await tx.productPhoto.create({
       data: { ...image, publicId, projectId, workspaceId: ctx.workspaceId, uploadedByUserId: ctx.userId },
     });
+    await touchProject(tx, projectId);
     return null;
   });
 
@@ -135,15 +134,16 @@ export async function removePhoto(ctx: WorkspaceContext, photoId: string): Promi
   const photo = await getDb().productPhoto.findFirst({
     where: {
       id: photoId,
-      workspaceId: ctx.workspaceId,
+      project: openTo(ctx),
       ...(!ctx.isAdmin && { uploadedByUserId: ctx.userId }),
     },
-    select: { id: true, publicId: true },
+    select: { id: true, publicId: true, projectId: true },
   });
   if (!photo) return false;
 
   // deleteMany does not fail when a second click removed the row first.
   await getDb().productPhoto.deleteMany({ where: { id: photo.id } });
+  await touchProject(getDb(), photo.projectId);
   await deleteImage(photo.publicId);
   return true;
 }

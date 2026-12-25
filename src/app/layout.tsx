@@ -1,19 +1,20 @@
 import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
-import { Schibsted_Grotesk } from "next/font/google";
+import { Anybody, Instrument_Sans } from "next/font/google";
 import { clerkAppearance } from "@/components/clerk-appearance";
 import "./globals.css";
 
-const schibsted = Schibsted_Grotesk({ variable: "--font-schibsted", subsets: ["latin"] });
+const anybody = Anybody({ variable: "--font-anybody", subsets: ["latin"], axes: ["wdth"] });
+const instrument = Instrument_Sans({ variable: "--font-instrument", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: { default: "Ad Studio", template: "%s | Ad Studio" },
-  description: "Turn one product photo into finished ads.",
+  description: "Shoot ads in a group chat. One product photo becomes finished ads.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${schibsted.variable} h-full antialiased`}>
+    <html lang="en" className={`${anybody.variable} ${instrument.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <ClerkProvider appearance={clerkAppearance}>{children}</ClerkProvider>
       </body>

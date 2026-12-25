@@ -3,6 +3,7 @@ import { AD_FORMATS, type AdFormatId } from "@/config/ads";
 import { EMPTY_HEADLINE, headlineSchema, type Headline } from "@/config/headline";
 import type { WorkspaceContext } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
+import { openTo } from "@/server/projects/projects";
 import { croppedUrl } from "@/server/storage/images";
 
 /** Owns the headline of an ad and what the export screen needs to draw it. */
@@ -16,7 +17,7 @@ export type ExportData = {
 
 function findReady(ctx: WorkspaceContext, versionId: string, projectId?: string) {
   return getDb().adVersion.findFirst({
-    where: { id: versionId, projectId, workspaceId: ctx.workspaceId, status: "READY", project: { archivedAt: null } },
+    where: { id: versionId, projectId, status: "READY", project: openTo(ctx) },
     include: { headline: true, job: { select: { format: true } } },
   });
 }

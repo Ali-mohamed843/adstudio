@@ -12,7 +12,7 @@ import { createProjectSchema, projectIdSchema, renameProjectSchema } from "./sch
 export type CreateProjectResult = { ok: true; projectId: string } | { ok: false; message: string };
 export type ActionResult = { ok: true } | { ok: false; message: string };
 
-const NOT_FOUND = "This project no longer exists, or you can’t change it.";
+const NOT_FOUND = "This chat no longer exists, or you can’t change it.";
 
 export async function createProjectAction(input: unknown): Promise<CreateProjectResult> {
   const ctx = await requireWorkspace();
@@ -40,5 +40,5 @@ export async function archiveProjectAction(projectId: unknown): Promise<ActionRe
   if (!parsed.success || !(await archiveProject(ctx, parsed.data))) {
     return { ok: false, message: NOT_FOUND };
   }
-  redirect("/dashboard");
+  redirect("/chats");
 }

@@ -1,52 +1,206 @@
 @import "tailwindcss";
 
 /*
- * The only place colours, type and radii are defined.
- * The palette comes from a photo set: a cool studio floor, white paper, and the
- * coloured backdrops a product is shot against. Cobalt is reserved for actions.
+ * The only place colours, type, corners and motion are defined.
+ * The look is a photo studio at sunset: cream walls, wine ink, tangerine light. When a
+ * photo is being made the room goes dark, and the finished photo develops.
  */
 @theme {
-  --color-floor: #e6e9ec;
-  --color-paper: #ffffff;
-  --color-ink: #15202e;
-  --color-ink-soft: #52606f;
-  --color-edge: #c9d0d7;
-  --color-cobalt: #2743d2;
-  --color-cobalt-deep: #1b30a3;
-  --color-cobalt-wash: #e4e8fb;
-  --color-danger: #b3261e;
-  --color-danger-wash: #fbe9e7;
+  --color-*: initial;
+  --color-cream: #fbf1dc;
+  --color-sun: #fdecd0;
+  --color-sand: #f8dfb8;
+  --color-paper: #fffdf7;
+  --color-ink: #43101f;
+  --color-ink-soft: #74404e;
+  --color-edge: #e3cdbb;
+  --color-night: #2e0814;
+  --color-stage: #1c040c;
+  --color-plum: #541a2b;
+  --color-plum-light: #6b2a3c;
+  --color-lamp: #ffeed3;
+  --color-tang: #ff6a2b;
+  --color-tang-light: #ff8450;
+  --color-gold: #ffc94d;
+  --color-danger: #a61b12;
+  --color-danger-wash: #ffe1d6;
 
-  --color-set-butter: #f2c94c;
-  --color-set-moss: #47735a;
-  --color-set-coral: #ec6a5b;
-  --color-set-sky: #8cbbe0;
+  /* One of these per person, chosen from their id. */
+  --color-person-1: #ffc94d;
+  --color-person-2: #ff9a70;
+  --color-person-3: #f3c3b2;
+  --color-person-4: #cdd08a;
+  --color-person-5: #e9b7c6;
 
-  --font-sans: var(--font-schibsted);
+  --font-sans: var(--font-instrument), system-ui, sans-serif;
+  --font-display: var(--font-anybody), "Arial Black", sans-serif;
 
-  --radius-control: 0.5rem;
-  --radius-panel: 1rem;
+  --radius-control: 1.0625rem;
+  --radius-photo: 1.5rem;
+  --radius-panel: 1.75rem;
+  /* The one large corner that marks the picture or panel that matters most. */
+  --radius-sweep: 5.5rem;
+
+  --ease-spring: cubic-bezier(0.2, 1.6, 0.4, 1);
+  --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --animate-rise: rise 0.6s var(--ease-settle) backwards;
+  --animate-pop: pop 0.5s var(--ease-spring) backwards;
+  --animate-develop: develop 1.5s cubic-bezier(0.3, 0.6, 0.2, 1) backwards;
+  --animate-spread: spread 1.2s cubic-bezier(0.5, 0, 0.2, 1) backwards;
+  --animate-scan: scan 1.5s ease-in-out infinite alternate;
+  --animate-flash: flash 1s ease-out both;
+  --animate-swing: swing 1.8s ease-in-out backwards;
+  --animate-draw: draw 0.6s 0.5s ease-out backwards;
+  --animate-fall: fall 4s cubic-bezier(0.3, 0.5, 0.6, 1) both;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.7);
+    }
+  }
+  /* A photo comes up out of the dark, like a print in its bath. */
+  @keyframes develop {
+    0% {
+      filter: brightness(0) blur(14px);
+      transform: scale(1.08);
+    }
+    30% {
+      filter: brightness(2.4) blur(10px) saturate(0.2);
+    }
+  }
+  /* New light spreads over the old picture. */
+  @keyframes spread {
+    from {
+      clip-path: circle(0% at 30% 32%);
+    }
+    to {
+      clip-path: circle(150% at 30% 32%);
+    }
+  }
+  @keyframes scan {
+    to {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes flash {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    12% {
+      opacity: 0.9;
+    }
+  }
+  @keyframes swing {
+    0% {
+      transform: rotate(-7deg);
+      opacity: 0;
+    }
+    30% {
+      transform: rotate(5deg);
+      opacity: 1;
+    }
+    60% {
+      transform: rotate(-2.5deg);
+    }
+    82% {
+      transform: rotate(1deg);
+    }
+  }
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 60;
+    }
+  }
+  @keyframes fall {
+    to {
+      transform: translate(40px, 120vh) rotate(620deg);
+    }
+  }
+  @keyframes shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: 0 0;
+    }
+  }
 }
 
-html {
-  background: var(--color-floor);
-  color: var(--color-ink);
+@layer base {
+  html {
+    background: var(--color-cream);
+    color: var(--color-ink);
+  }
+
+  body {
+    font-family: var(--font-sans);
+  }
+
+  /* Quiet scrollbars that suit both the light and the dark room. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, currentColor 35%, transparent) transparent;
+  }
+
+  /* The text colour always stands out from what is behind it, in the light and in the dark room. */
+  :focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
+  }
+
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
 }
 
-body {
-  font-family: var(--font-sans), system-ui, sans-serif;
+/* Wide, heavy and tight: names, titles and numbers. */
+@utility display {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-stretch: 125%;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  text-wrap-style: balance;
 }
 
-:focus-visible {
-  outline: 3px solid var(--color-cobalt);
-  outline-offset: 2px;
+@utility outline-line {
+  box-shadow: inset 0 0 0 1.5px currentColor;
 }
+
+@utility outline-soft {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, currentColor 28%, transparent);
+}
+
+@utility link {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The chat's room is dark while a photo is being made. */
+@custom-variant dark-room (&:where([data-room="dark"], [data-room="dark"] *));
 
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .motion-only {
+    display: none !important;
   }
 }

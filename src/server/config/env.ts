@@ -16,6 +16,10 @@ const cloudinarySchema = z.object({
   CLOUDINARY_API_SECRET: z.string().min(1),
 });
 
+const clerkSchema = z.object({
+  CLERK_SECRET_KEY: z.string().min(1),
+});
+
 const clerkWebhookSchema = z.object({
   CLERK_WEBHOOK_SIGNING_SECRET: z.string().min(1),
 });
@@ -43,6 +47,7 @@ function read<T extends z.ZodType>(service: string, schema: T, values: unknown =
 export const env = {
   database: () => read("Database", databaseSchema),
   cloudinary: () => read("Cloudinary", cloudinarySchema),
+  clerk: () => read("Clerk", clerkSchema),
   clerkWebhook: () => read("Clerk webhooks", clerkWebhookSchema),
   cron: () => read("Scheduled cleanup", cronSchema),
   images: () =>
