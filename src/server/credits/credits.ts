@@ -1,0 +1,129 @@
+import "server-only";
+import { PLANS } from "@/config/plans";
+import type { Prisma } from "@/generated/prisma/client";
+import type { WorkspaceContext } from "@/server/auth/session";
+import { getDb } from "@/server/db/client";
+
+/**
+ * The only code that changes a credit balance. Each change locks the workspace row, adds
+ * one ledger entry with a unique key and updates the balance in the same transaction, so
+ * parallel requests take turns and a repeated event changes nothing.
+ *
+ * Lock order: a transaction that also changes jobs or images locks the workspace first.
+ */
+export type Tx = Prisma.TransactionClient;
+
+type Entry = {
+  workspaceId: string;
+  key: string;
+  kind: "GRANT" | "EXPIRE" | "RESERVE" | "REFUND";
+  amount: number;
+  userId?: string;
+};
+
+export async function lockBalance(tx: Tx, workspaceId: string): Promise<number> {
+  const [row] = await tx.$queryRaw<{ creditBalance: number }[]>`
+    SELECT "creditBalance" FROM "Workspace" WHERE "id" = ${workspaceId} FOR UPDATE`;
+  if (!row) throw new Error("The workspace does not exist.");
+  return row.creditBalance;
+}
+
+/** Returns false, and changes nothing, when this event is already in the ledger. */
+async function record(tx: Tx, entry: Entry): Promise<boolean> {
+  const balance = await lockBalance(tx, entry.workspaceId);
+  const { count } = await tx.creditEntry.createMany({
+    data: [{ ...entry, balanceAfter: balance + entry.amount }],
+    skipDuplicates: true,
+  });
+  if (count === 0) return false;
+  await tx.workspace.update({
+    where: { id: entry.workspaceId },
+    data: { creditBalance: balance + entry.amount },
+  });
+  return true;
+}
+
+/**
+ * Takes credits before any paid work starts. False means the balance is too low and
+ * nothing was taken. The caller creates its job in the same transaction.
+ */
+export async function reserveCredits(
+  tx: Tx,
+  input: { workspaceId: string; userId: string; jobId: string; amount: number },
+): Promise<boolean> {
+  if (!Number.isInteger(input.amount) || input.amount <= 0) throw new Error("Reserve a positive whole number.");
+  if ((await lockBalance(tx, input.workspaceId)) < input.amount) return false;
+
+  const recorded = await record(tx, {
+    workspaceId: input.workspaceId,
+    userId: input.userId,
+    kind: "RESERVE",
+    key: `reserve:${input.jobId}`,
+    amount: -input.amount,
+  });
+  if (!recorded) throw new Error("This job already reserved its credits.");
+  return true;
+}
+
+/** Gives back the credit for one image. Safe to repeat: an image is refunded once at most. */
+export function refundImage(
+  tx: Tx,
+  input: { workspaceId: string; imageId: string; amount: number },
+): Promise<boolean> {
+  return record(tx, {
+    workspaceId: input.workspaceId,
+    kind: "REFUND",
+    key: `refund:${input.imageId}`,
+    amount: input.amount,
+  });
+}
+
+/** Starts a period: unused credits end, then the new ones arrive. Safe to repeat. */
+export async function startPeriod(
+  tx: Tx,
+  input: { workspaceId: string; period: string; credits: number },
+): Promise<boolean> {
+  const { workspaceId, period, credits } = input;
+  const leftover = await lockBalance(tx, workspaceId);
+  const key = `grant:${period}`;
+  if (await tx.creditEntry.findUnique({ where: { workspaceId_key: { workspaceId, key } }, select: { id: true } })) {
+    return false;
+  }
+  if (leftover > 0) {
+    await record(tx, { workspaceId, kind: "EXPIRE", key: `expire:${period}`, amount: -leftover });
+  }
+  return record(tx, { workspaceId, kind: "GRANT", key, amount: credits });
+}
+
+/**
+ * Free credits arrive the first time someone uses the workspace in a calendar month (UTC),
+ * so no scheduled job has to run on time. One person funds one workspace only.
+ */
+async function grantFreeCredits(ctx: WorkspaceContext, now: Date): Promise<void> {
+  const db = getDb();
+  const { workspaceId, userId } = ctx;
+  const period = `free:${now.toISOString().slice(0, 7)}`;
+
+  // The usual case ends here, without taking a lock.
+  const key = { workspaceId, key: `grant:${period}` };
+  if (await db.creditEntry.findUnique({ where: { workspaceId_key: key }, select: { id: true } })) return;
+
+  if (ctx.isAdmin) {
+    // Either unique index can stop this row: the person has a workspace, or this one is funded.
+    await db.freeCreditClaim.createMany({ data: [{ userId, workspaceId }], skipDuplicates: true });
+  }
+  if (!(await db.freeCreditClaim.findUnique({ where: { workspaceId }, select: { userId: true } }))) return;
+
+  await db.$transaction((tx) =>
+    startPeriod(tx, { workspaceId, period, credits: PLANS.free.monthlyCredits }),
+  );
+}
+
+export async function getCreditBalance(ctx: WorkspaceContext, now = new Date()): Promise<number> {
+  await grantFreeCredits(ctx, now);
+  const { creditBalance } = await getDb().workspace.findUniqueOrThrow({
+    where: { id: ctx.workspaceId },
+    select: { creditBalance: true },
+  });
+  return creditBalance;
+}
