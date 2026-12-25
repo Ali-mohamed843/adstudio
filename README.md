@@ -37,7 +37,7 @@ npm run build
 ## Before going live
 
 - Send Clerk webhooks for `subscription.*`, `subscriptionItem.*` and `paymentAttempt.*` to `/api/webhooks/clerk`
-- Call `/api/cron/cleanup` once a day with `Authorization: Bearer <CRON_SECRET>`
+- On Vercel, `vercel.json` migrates the production database before each production build and runs the cleanup every day. Set `CRON_SECRET` there. On another host, run `npm run db:deploy` before a release and call `/api/cron/cleanup` once a day with `Authorization: Bearer <CRON_SECRET>`
 - Give the host at least 300 seconds per request: images are made after the response
 - Replace the drafts at `/privacy` and `/terms`
 
