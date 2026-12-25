@@ -63,13 +63,20 @@ export function Studio({ projectId, studio, credits, comparing, nameOf }: Props)
           {comparing && parent && <Picture version={parent} caption={`Version ${parent.number}, before`} />}
           <Picture version={selected} caption={comparing && parent ? `Version ${selected.number}, after` : undefined} />
         </div>
-        {parent && selected.url && (
-          <Link
-            href={comparing ? href(selected.id) : `${href(selected.id)}?compare=1`}
-            className={buttonStyles("secondary")}
-          >
-            {comparing ? "Stop comparing" : `Compare with version ${parent.number}`}
-          </Link>
+        {selected.url && (
+          <div className="flex flex-wrap gap-3">
+            <Link href={`${href(selected.id)}/export`} className={buttonStyles()}>
+              Add headline and download
+            </Link>
+            {parent && (
+              <Link
+                href={comparing ? href(selected.id) : `${href(selected.id)}?compare=1`}
+                className={buttonStyles("secondary")}
+              >
+                {comparing ? "Stop comparing" : `Compare with version ${parent.number}`}
+              </Link>
+            )}
+          </div>
         )}
 
         <nav aria-label="Versions">

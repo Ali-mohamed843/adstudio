@@ -15,6 +15,15 @@ export function editPrompt(instruction: string, hasProductPhoto: boolean): strin
     .join("\n\n");
 }
 
+export function extendPrompt(): string {
+  return [
+    "Extend the first image, which is an advertising photograph, to fill the new canvas shape.",
+    "Continue the same scene, light and perspective into the new space. Keep the existing picture, the product and its place in the scene unchanged, and do not repeat the product.",
+    KEEP_PRODUCT,
+    NO_TEXT,
+  ].join("\n\n");
+}
+
 export function scenePrompt(scene: string): string {
   return [
     "Create a photorealistic advertising photograph of the product in the reference photo.",
