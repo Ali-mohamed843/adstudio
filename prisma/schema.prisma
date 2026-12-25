@@ -10,9 +10,52 @@ datasource db {
 /// A team workspace. The id is the Clerk organization id, so there is no second
 /// identifier to keep in sync. Names, members and roles stay in Clerk.
 model Workspace {
-  id        String    @id
-  createdAt DateTime  @default(now()) @db.Timestamptz(3)
-  projects  Project[]
+  id            String   @id
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  /// Always equal to the sum of this workspace's CreditEntry rows. Changed only by
+  /// src/server/credits, under a row lock. A CHECK constraint forbids a negative balance.
+  creditBalance Int      @default(0)
+
+  projects      Project[]
+  creditEntries CreditEntry[]
+  freeClaim     FreeCreditClaim?
+}
+
+enum CreditEntryKind {
+  GRANT
+  EXPIRE
+  RESERVE
+  REFUND
+}
+
+/// The credit ledger. Rows are only ever added. The key names the event, so the same
+/// event recorded twice is stopped by the unique index.
+model CreditEntry {
+  id           String          @id @default(uuid(7)) @db.Uuid
+  workspaceId  String
+  key          String          @db.VarChar(120)
+  kind         CreditEntryKind
+  /// Positive adds credits, negative spends them.
+  amount       Int
+  balanceAfter Int
+  /// Who caused it. Null for the system, such as a monthly grant.
+  userId       String?
+  createdAt    DateTime        @default(now()) @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, key])
+  @@index([workspaceId, createdAt(sort: Desc)])
+}
+
+/// Which one workspace receives a person's free monthly credits. The primary key stops
+/// someone from collecting them again by making more workspaces.
+model FreeCreditClaim {
+  userId      String   @id
+  workspaceId String   @unique
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
 }
 
 /// One product campaign. Projects are archived, never deleted: later features hang
