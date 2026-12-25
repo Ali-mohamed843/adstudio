@@ -18,6 +18,7 @@ model Workspace {
 
   projects      Project[]
   creditEntries CreditEntry[]
+  jobs          GenerationJob[]
   freeClaim     FreeCreditClaim?
 }
 
@@ -71,8 +72,10 @@ model Project {
   updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
   archivedAt      DateTime? @db.Timestamptz(3)
 
-  workspace Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  workspace Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
   photos    ProductPhoto[]
+  jobs      GenerationJob[]
+  versions  AdVersion[]
 
   @@unique([workspaceId, requestId])
   /// Lets child tables reference (id, workspaceId), so a row can never point across workspaces.
@@ -96,7 +99,78 @@ model ProductPhoto {
   uploadedByUserId String
   createdAt        DateTime @default(now()) @db.Timestamptz(3)
 
-  project Project @relation(fields: [projectId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+  project Project         @relation(fields: [projectId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+  jobs    GenerationJob[]
 
+  @@index([projectId, createdAt(sort: Desc)])
+}
+
+enum AdFormat {
+  SQUARE
+  PORTRAIT
+  LANDSCAPE
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  DONE
+}
+
+/// One paid request. It exists only if its credits were reserved in the same transaction.
+model GenerationJob {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  workspaceId     String
+  projectId       String    @db.Uuid
+  /// Chosen by the browser once per "Generate" intent. Unique, so a double click is one job.
+  requestId       String    @db.Uuid
+  /// Null once the photo was removed. The finished ads stay.
+  photoId         String?   @db.Uuid
+  prompt          String    @db.VarChar(1000)
+  format          AdFormat
+  status          JobStatus @default(QUEUED)
+  createdByUserId String
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  finishedAt      DateTime? @db.Timestamptz(3)
+
+  workspace Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  project   Project       @relation(fields: [projectId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+  photo     ProductPhoto? @relation(fields: [photoId], references: [id], onDelete: SetNull)
+  versions  AdVersion[]
+
+  @@unique([workspaceId, requestId])
+  @@index([projectId, createdAt(sort: Desc)])
+  @@index([workspaceId, status, createdAt])
+}
+
+enum VersionStatus {
+  PENDING
+  READY
+  FAILED
+}
+
+/// One ad image. The row is created with the job and settled exactly once: PENDING becomes
+/// READY or FAILED and never changes again. FAILED always comes with a refund.
+model AdVersion {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  jobId       String        @db.Uuid
+  workspaceId String
+  projectId   String        @db.Uuid
+  /// Position within the job, from 0.
+  index       Int
+  status      VersionStatus @default(PENDING)
+  /// Shown to the user when the image failed.
+  failure     String?       @db.VarChar(200)
+  publicId    String?       @unique
+  version     String?
+  width       Int?
+  height      Int?
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+  settledAt   DateTime?     @db.Timestamptz(3)
+
+  job     GenerationJob @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  project Project       @relation(fields: [projectId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+
+  @@unique([jobId, index])
   @@index([projectId, createdAt(sort: Desc)])
 }

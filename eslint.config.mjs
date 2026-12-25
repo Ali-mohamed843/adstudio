@@ -13,16 +13,29 @@ const cloudinary = {
   message: "Only src/server/storage may use Cloudinary.",
 };
 
+const openai = {
+  group: ["openai", "openai/*"],
+  message: "Only src/server/generation may use OpenAI.",
+};
+
 export default defineConfig([
   ...nextVitals,
   ...nextTs,
   {
     files: ["src/app/**", "src/components/**", "src/features/**", "src/lib/**"],
-    rules: { "no-restricted-imports": ["error", { patterns: [databaseClient, cloudinary] }] },
+    rules: { "no-restricted-imports": ["error", { patterns: [databaseClient, cloudinary, openai] }] },
   },
   {
     files: ["src/server/**"],
-    ignores: ["src/server/storage/**"],
+    ignores: ["src/server/storage/**", "src/server/generation/**"],
+    rules: { "no-restricted-imports": ["error", { patterns: [cloudinary, openai] }] },
+  },
+  {
+    files: ["src/server/storage/**"],
+    rules: { "no-restricted-imports": ["error", { patterns: [openai] }] },
+  },
+  {
+    files: ["src/server/generation/**"],
     rules: { "no-restricted-imports": ["error", { patterns: [cloudinary] }] },
   },
   globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "src/generated/**"]),

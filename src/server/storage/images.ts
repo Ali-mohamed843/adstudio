@@ -69,6 +69,36 @@ export async function readImage(publicId: string): Promise<StoredImage | null> {
   }
 }
 
+/** Stores an image this server made. */
+export function saveImage(publicId: string, data: Buffer): Promise<StoredImage> {
+  return new Promise((resolve, reject) => {
+    client()
+      .uploader.upload_stream(
+        { public_id: publicId, type: TYPE, resource_type: "image", overwrite: false, timeout: 60_000 },
+        (error, image) => {
+          if (!image) return reject(new Error(`Cloudinary could not save the image (status ${error?.http_code}).`));
+          const { version, format, width, height, bytes } = image;
+          resolve({ version: String(version), format, width, height, bytes });
+        },
+      )
+      .end(data);
+  });
+}
+
+/** The picture as PNG, at most 2048 px wide or high: enough detail for a model, and a bounded size. */
+export async function loadImage(image: { publicId: string; version: string }): Promise<Buffer> {
+  const url = client().url(image.publicId, {
+    type: TYPE,
+    sign_url: true,
+    version: image.version,
+    format: "png",
+    transformation: [{ width: 2048, height: 2048, crop: "limit" }],
+  });
+  const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+  if (!response.ok) throw new Error(`Cloudinary could not send the image (status ${response.status}).`);
+  return Buffer.from(await response.arrayBuffer());
+}
+
 /**
  * Best effort. The caller's own work is already decided when this runs, so a failure
  * leaves an unused file behind and is logged instead of failing the request.
