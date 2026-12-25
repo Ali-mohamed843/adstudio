@@ -8,12 +8,22 @@ const databaseClient = {
   message: "Only src/server may use the database. Call a function from src/server/<domain> instead.",
 };
 
+const cloudinary = {
+  group: ["cloudinary"],
+  message: "Only src/server/storage may use Cloudinary.",
+};
+
 export default defineConfig([
   ...nextVitals,
   ...nextTs,
   {
     files: ["src/app/**", "src/components/**", "src/features/**", "src/lib/**"],
-    rules: { "no-restricted-imports": ["error", { patterns: [databaseClient] }] },
+    rules: { "no-restricted-imports": ["error", { patterns: [databaseClient, cloudinary] }] },
+  },
+  {
+    files: ["src/server/**"],
+    ignores: ["src/server/storage/**"],
+    rules: { "no-restricted-imports": ["error", { patterns: [cloudinary] }] },
   },
   globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "src/generated/**"]),
 ]);

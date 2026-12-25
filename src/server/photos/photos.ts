@@ -1,0 +1,143 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import { PHOTO_FORMATS, PHOTO_LIMITS, PHOTO_MESSAGES } from "@/config/uploads";
+import type { WorkspaceContext } from "@/server/auth/session";
+import { getDb } from "@/server/db/client";
+import { getProject } from "@/server/projects/projects";
+import {
+  deleteImage,
+  imageUrl,
+  readImage,
+  signUpload,
+  type SignedUpload,
+  type StoredImage,
+} from "@/server/storage/images";
+
+/**
+ * Owns product photos. The file goes straight from the browser to Cloudinary, so nothing
+ * the browser says about it is trusted: a photo exists only after confirmPhoto() has read
+ * the stored file and checked it.
+ */
+export type ProductPhotoView = {
+  id: string;
+  url: string;
+  width: number;
+  height: number;
+  canRemove: boolean;
+};
+
+export type PhotoResult<T = object> = ({ ok: true } & T) | { ok: false; message: string };
+
+const PROJECT_GONE = "This project no longer exists.";
+const PREVIEW_WIDTH = 800;
+
+function folder(ctx: WorkspaceContext, projectId: string) {
+  return `adstudio/${ctx.workspaceId}/${projectId}/photos/`;
+}
+
+export async function listPhotos(ctx: WorkspaceContext, projectId: string): Promise<ProductPhotoView[]> {
+  const photos = await getDb().productPhoto.findMany({
+    where: { projectId, workspaceId: ctx.workspaceId },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: PHOTO_LIMITS.perProject,
+  });
+  return photos.map((photo) => ({
+    id: photo.id,
+    url: imageUrl(photo, PREVIEW_WIDTH),
+    width: photo.width,
+    height: photo.height,
+    canRemove: ctx.isAdmin || photo.uploadedByUserId === ctx.userId,
+  }));
+}
+
+export async function startPhotoUpload(
+  ctx: WorkspaceContext,
+  projectId: string,
+): Promise<PhotoResult<{ upload: SignedUpload }>> {
+  if (!(await getProject(ctx, projectId))) return { ok: false, message: PROJECT_GONE };
+
+  // An early answer for the user. The limit that counts is taken under a lock on confirm.
+  const count = await getDb().productPhoto.count({ where: { projectId, workspaceId: ctx.workspaceId } });
+  if (count >= PHOTO_LIMITS.perProject) return { ok: false, message: PHOTO_MESSAGES.limit };
+
+  return { ok: true, upload: signUpload(folder(ctx, projectId) + randomUUID(), PHOTO_FORMATS) };
+}
+
+function findProblem(image: StoredImage): string | null {
+  const { maxBytes, minSide, maxSide } = PHOTO_LIMITS;
+  if (!PHOTO_FORMATS.includes(image.format)) return PHOTO_MESSAGES.type;
+  if (image.bytes > maxBytes) return PHOTO_MESSAGES.size;
+  if (Math.min(image.width, image.height) < minSide || Math.max(image.width, image.height) > maxSide) {
+    return PHOTO_MESSAGES.dimensions;
+  }
+  return null;
+}
+
+/** Safe to repeat: confirming an upload that is already saved succeeds and changes nothing. */
+export async function confirmPhoto(
+  ctx: WorkspaceContext,
+  input: { projectId: string; publicId: string },
+): Promise<PhotoResult> {
+  const { projectId, publicId } = input;
+  // Only addresses this server issued for this workspace and project can be attached to it.
+  if (!publicId.startsWith(folder(ctx, projectId))) {
+    return { ok: false, message: "This upload doesn’t belong to the project." };
+  }
+
+  // Read before the transaction: no lock is held while waiting for another service.
+  const image = await readImage(publicId);
+  if (!image) return { ok: false, message: "The upload didn’t finish. Choose the photo again." };
+
+  const problem = findProblem(image);
+  if (problem) {
+    await deleteImage(publicId);
+    return { ok: false, message: problem };
+  }
+
+  const rejected = await getDb().$transaction(async (tx) => {
+    // Uploads to one project take turns here, so two cannot both see the last free place.
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "Project"
+      WHERE "id" = ${projectId}::uuid AND "workspaceId" = ${ctx.workspaceId} AND "archivedAt" IS NULL
+      FOR UPDATE`;
+    if (locked.length === 0) return PROJECT_GONE;
+
+    // Checked before the limit, so repeating the request that took the last place still succeeds.
+    if (await tx.productPhoto.findUnique({ where: { publicId }, select: { id: true } })) return null;
+    if ((await tx.productPhoto.count({ where: { projectId } })) >= PHOTO_LIMITS.perProject) {
+      return PHOTO_MESSAGES.limit;
+    }
+
+    await tx.productPhoto.create({
+      data: { ...image, publicId, projectId, workspaceId: ctx.workspaceId, uploadedByUserId: ctx.userId },
+    });
+    return null;
+  });
+
+  if (rejected) {
+    // A repeated confirm can be rejected after the photo was saved, for example once the
+    // project is archived. That file is in use and must stay.
+    const saved = await getDb().productPhoto.findUnique({ where: { publicId }, select: { id: true } });
+    if (!saved) await deleteImage(publicId);
+    return { ok: false, message: rejected };
+  }
+  return { ok: true };
+}
+
+/** Only the uploader or an admin may remove a photo. The row goes first, so no page shows a missing file. */
+export async function removePhoto(ctx: WorkspaceContext, photoId: string): Promise<boolean> {
+  const photo = await getDb().productPhoto.findFirst({
+    where: {
+      id: photoId,
+      workspaceId: ctx.workspaceId,
+      ...(!ctx.isAdmin && { uploadedByUserId: ctx.userId }),
+    },
+    select: { id: true, publicId: true },
+  });
+  if (!photo) return false;
+
+  // deleteMany does not fail when a second click removed the row first.
+  await getDb().productPhoto.deleteMany({ where: { id: photo.id } });
+  await deleteImage(photo.publicId);
+  return true;
+}

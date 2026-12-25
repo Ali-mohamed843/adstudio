@@ -10,6 +10,12 @@ const databaseSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
 });
 
+const cloudinarySchema = z.object({
+  CLOUDINARY_CLOUD_NAME: z.string().min(1),
+  CLOUDINARY_API_KEY: z.string().min(1),
+  CLOUDINARY_API_SECRET: z.string().min(1),
+});
+
 function read<T extends z.ZodType>(service: string, schema: T): z.infer<T> {
   const result = schema.safeParse(process.env);
   if (!result.success) {
@@ -22,4 +28,5 @@ function read<T extends z.ZodType>(service: string, schema: T): z.infer<T> {
 
 export const env = {
   database: () => read("Database", databaseSchema),
+  cloudinary: () => read("Cloudinary", cloudinarySchema),
 };
