@@ -34,7 +34,9 @@ export function LampTable({ picture, light, owner, onMove, className }: Props) {
   const [firstStyle] = useState(() => lightStyle(light) as CSSProperties);
 
   useEffect(() => {
-    if (shape) draw(shadow.current!, shape, shape.product.data);
+    if (!shape) return;
+    draw(shadow.current!, shape, shape.product.data);
+    paint(canvas.current!, shape, shown.current); // At once, without waiting for a frame.
   }, [shape]);
 
   useEffect(() => {

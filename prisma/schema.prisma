@@ -221,6 +221,8 @@ model GenerationJob {
   /// The first ad of that chain, so one query finds a whole version history.
   rootId          String?   @db.Uuid
   prompt          String    @db.VarChar(1000)
+  /// The lamp someone held for a GENERATE, in the shape of lightSchema. Null without one.
+  light           Json?
   format          AdFormat
   status          JobStatus @default(QUEUED)
   createdByUserId String

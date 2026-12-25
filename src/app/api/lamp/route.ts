@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   if (!subject) return new Response(null, { status: 404 });
 
   const code = openLamp(ctx, chat, subject);
-  return new Response(watchLamp(code, { type: "ready", square: await phoneSquare(code) }), {
+  return new Response(watchLamp(code, await phoneSquare(code)), {
     // no-transform keeps compression away, which would hold small messages back.
     headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform" },
   });

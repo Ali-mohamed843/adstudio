@@ -8,6 +8,7 @@ import { LocalTime } from "@/components/ui/local-time";
 import { AD_FORMATS } from "@/config/ads";
 import { editAdAction, extendAdAction, generateAdsAction } from "@/features/generation/actions";
 import { cn } from "@/lib/cn";
+import { lightName } from "@/lib/light-name";
 import type { People, Person } from "@/lib/people";
 import type { TimelineItem } from "@/server/chat/timeline";
 
@@ -52,6 +53,7 @@ function Item({ item, ...rest }: Omit<Props, "items"> & { item: TimelineItem }) 
     <>
       <Says {...says} picture={item.source?.url ? { url: item.source.url, alt: "The photo to change" } : undefined}>
         {item.text}
+        {item.light && <span className="mt-0.5 block text-sm">{lightName(item.light)}</span>}
       </Says>
       <Shots item={item} author={author} {...rest} />
     </>
@@ -177,11 +179,11 @@ function FailedShot({ item, shot, projectId }: { item: Shoot; shot: Shoot["shots
   function retry() {
     // The failed photo's own id names the new request, so ten presses by ten people make one photo.
     const requestId = shot.id;
-    const { text, format, source, photoId } = item;
+    const { text, light, format, source, photoId } = item;
     startTransition(async () => {
       try {
         const result = await (item.kind === "GENERATE"
-          ? generateAdsAction({ requestId, projectId, photoId, scene: text, format, count: 1 })
+          ? generateAdsAction({ requestId, projectId, photoId, scene: text, light, format, count: 1 })
           : item.kind === "EDIT"
             ? editAdAction({ requestId, versionId: source?.id, instruction: text })
             : extendAdAction({ requestId, versionId: source?.id, format }));

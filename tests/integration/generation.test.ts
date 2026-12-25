@@ -323,3 +323,14 @@ it("opens with an empty headline when the saved one can't be read", async () => 
   await db.adHeadline.create({ data: { versionId: v1, content: { old: true }, updatedByUserId: "user" } });
   expect((await getExport(owner, { projectId, versionId: v1 }))?.headline).toEqual(EMPTY_HEADLINE);
 });
+
+it("shoots with a lamp, remembers its light and shows it in the chat", async () => {
+  const light = { x: -0.7, y: 0.3, color: 2, power: 0.9 };
+  const started = await startGeneration(owner, request({ light, count: 1 }));
+  if (!started.ok) throw new Error(started.message);
+  await runJob(started.jobId);
+  const sent = provider.mock.calls[0][0] as ImageRequest;
+  expect(sent.prompt).toContain("The left side of the product is brightly lit");
+  const shoot = (await getTimeline(owner, projectId, 20)).items.find((item) => item.type === "shoot");
+  expect(shoot).toMatchObject({ text: "On wet sand", light });
+});

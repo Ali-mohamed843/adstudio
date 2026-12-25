@@ -1,5 +1,6 @@
 import "server-only";
 import type { AdFormatId } from "@/config/ads";
+import { lightSchema, type Light } from "@/config/lamp";
 import type { WorkspaceContext } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
 import { failStuckJobs } from "@/server/generation/jobs";
@@ -22,6 +23,8 @@ export type TimelineItem = Base &
         type: "shoot";
         kind: "GENERATE" | "EDIT" | "EXTEND";
         text: string;
+        /** The lamp it was shot with. Null for every other photo. */
+        light: Light | null;
         format: AdFormatId;
         /** The photo that was changed. Null for new photos. */
         source: { id: string; url: string | null } | null;
@@ -77,6 +80,7 @@ export async function getTimeline(ctx: WorkspaceContext, projectId: string, limi
         createdAt: job.createdAt,
         kind: job.kind,
         text: job.prompt,
+        light: lightSchema.safeParse(job.light).data ?? null,
         format: job.format,
         source: job.source && { id: job.source.id, url: toView(job.source, SMALL_WIDTH).url },
         photoId: job.photoId,

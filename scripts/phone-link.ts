@@ -41,8 +41,8 @@ function allowed({ method, url }: IncomingMessage, isSocket = false): string | n
   const { pathname, search } = target;
   const isOpen = isSocket
     ? pathname === "/_next/hmr"
-    : method === "POST"
-      ? /^\/lamp\/[\w-]+\/light$/.test(pathname)
+    : method === "POST" || method === "DELETE"
+      ? /^\/lamp\/[\w-]+\/(light|shot)$/.test(pathname)
       : method === "GET" && /^\/(lamp\/[\w-]+$|_next\/static\/)/.test(pathname);
   return isOpen ? pathname + search : null;
 }
