@@ -45,10 +45,7 @@ export function Gallery({ photos, people, showChat }: GalleryProps) {
           >
             <Link
               href={`/chats/${photo.projectId}/ads/${photo.id}/export`}
-              className={cn(
-                "group relative block aspect-square overflow-hidden rounded-photo bg-stage",
-                big && "rounded-tr-sweep",
-              )}
+              className="group relative block aspect-square overflow-hidden rounded-photo bg-stage"
             >
               <Image
                 src={big ? photo.large : photo.small}

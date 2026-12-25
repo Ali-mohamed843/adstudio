@@ -85,9 +85,9 @@ export function Composer({ projectId, productPhotos, credits, changing, onStopCh
   }
 
   return (
-    <div className="rounded-[1.625rem] bg-paper p-3 text-ink outline-soft transition-shadow has-[textarea:focus]:shadow-[inset_0_0_0_2.5px_var(--color-tang)]">
+    <div className="rounded-[1.625rem] bg-paper p-3 text-ink outline-soft transition-shadow has-[textarea:focus]:shadow-[inset_0_0_0_2.5px_var(--color-ink)]">
       {changing && (
-        <div className="flex w-fit animate-pop items-center gap-2.5 rounded-2xl bg-sun p-1.5 text-[0.9375rem]">
+        <div className="flex w-fit animate-pop items-center gap-2.5 rounded-2xl bg-mist p-1.5 text-[0.9375rem]">
           <Image src={changing.small} alt="" width={40} height={40} unoptimized className="size-10 rounded-xl object-cover" />
           <span className="font-semibold">Changing this photo</span>
           <button
@@ -95,7 +95,7 @@ export function Composer({ projectId, productPhotos, credits, changing, onStopCh
             aria-label="Make new photos instead"
             title="Make new photos instead"
             onClick={onStopChanging}
-            className="grid size-10 place-items-center rounded-xl hover:bg-sand"
+            className="grid size-10 place-items-center rounded-xl hover:bg-sage"
           >
             <X className="size-4.5" aria-hidden />
           </button>
@@ -187,7 +187,7 @@ function Counts({ count, onChange }: { count: number; onChange: (count: number) 
           aria-pressed={n === count}
           aria-label={n === 1 ? "1 photo" : `${n} photos`}
           onClick={() => onChange(n)}
-          className="size-11 rounded-full font-bold transition-colors hover:bg-sun aria-pressed:bg-ink aria-pressed:text-lamp"
+          className="size-11 rounded-full font-bold transition-colors hover:bg-mist aria-pressed:bg-ink aria-pressed:text-lamp"
         >
           {n}
         </button>
@@ -216,7 +216,7 @@ function ProductPhotos({ projectId, photos, chosenId, onChoose }: ProductPhotosP
           aria-pressed={photo.id === chosenId}
           aria-label={`Use product photo ${photos.length - index}`}
           onClick={() => onChoose(photo.id)}
-          className="size-11 overflow-hidden rounded-xl bg-cream ring-tang aria-pressed:ring-3"
+          className="size-11 overflow-hidden rounded-xl bg-cream aria-pressed:halo"
         >
           <Image src={photo.url} alt="" width={44} height={44} unoptimized className="size-full object-contain" />
         </button>
@@ -228,7 +228,7 @@ function ProductPhotos({ projectId, photos, chosenId, onChoose }: ProductPhotosP
           title="Add a product photo"
           disabled={busy}
           onClick={() => input.current?.click()}
-          className="grid size-11 place-items-center rounded-xl outline-soft transition-colors hover:bg-sun"
+          className="grid size-11 place-items-center rounded-xl outline-soft transition-colors hover:bg-mist"
         >
           {state.step === "uploading" ? <span className="text-xs font-bold">{state.percent}%</span> : <ImagePlus className="size-5" aria-hidden />}
         </button>

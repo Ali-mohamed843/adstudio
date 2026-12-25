@@ -36,7 +36,7 @@ export default async function PlanPage() {
       </PageHeading>
 
       {isUnfunded && (
-        <p className="mb-5 rounded-2xl bg-gold px-4.5 py-3.5 font-semibold">
+        <p className="mb-5 rounded-2xl bg-lime-light px-4.5 py-3.5 font-semibold">
           The free images go to one team per person, and yours go to another team. This team needs a plan to shoot.
         </p>
       )}
@@ -46,7 +46,7 @@ export default async function PlanPage() {
         </p>
       )}
       {!checked && (
-        <p role="status" className="mb-5 rounded-2xl bg-sun px-4.5 py-3.5">
+        <p role="status" className="mb-5 rounded-2xl bg-mist px-4.5 py-3.5">
           We couldn’t check for recent payments. Reload the page in a minute if you just paid.
         </p>
       )}

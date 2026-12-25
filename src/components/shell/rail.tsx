@@ -49,9 +49,9 @@ function ImagesLeft({ credits, monthly }: { credits: number; monthly: number }) 
         {/* After an upgrade there can be more than one month's worth. */}
         {credits <= monthly && <span>of {monthly}</span>}
       </span>
-      <span aria-hidden className="mt-1.5 block h-2 overflow-hidden rounded-full bg-plum-light">
+      <span aria-hidden className="mt-1.5 block h-2 overflow-hidden rounded-full bg-pine-light">
         <span
-          className="block h-full rounded-full bg-gold transition-[width] duration-700"
+          className="block h-full rounded-full bg-lime transition-[width] duration-700"
           style={{ width: `${Math.min(100, (credits / monthly) * 100)}%` }}
         />
       </span>

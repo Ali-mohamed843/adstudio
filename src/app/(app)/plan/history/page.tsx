@@ -73,7 +73,7 @@ export default async function HistoryPage({ searchParams }: PageProps<"/plan/his
           )}
         </div>
 
-        <section aria-label="This month" className="order-first rounded-panel lg:order-last lg:min-w-64 lg:flex-1 rounded-bl-sweep bg-gold p-6.5">
+        <section aria-label="This month" className="order-first rounded-panel lg:order-last lg:min-w-64 lg:flex-1 bg-lime-light p-6.5">
           <p className="display text-[4.875rem] tabular-nums">{left}</p>
           <p className="mt-1.5 text-lg">{left === 1 ? "image" : "images"} left</p>
           {usage.length > 0 && (

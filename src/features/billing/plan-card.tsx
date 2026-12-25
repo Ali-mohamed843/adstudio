@@ -3,9 +3,9 @@ import { PLANS, type PlanId } from "@/config/plans";
 import { cn } from "@/lib/cn";
 
 const looks: Record<PlanId, string> = {
-  free: "rounded-panel rounded-bl-sweep bg-paper text-ink",
+  free: "rounded-panel bg-paper text-ink",
   pro: "rounded-panel bg-ink text-lamp",
-  team: "rounded-panel rounded-tr-sweep bg-gold text-ink",
+  team: "rounded-panel bg-lime text-ink",
 };
 
 type Props = { plan: PlanId; price: string | null; index: number; children: ReactNode };

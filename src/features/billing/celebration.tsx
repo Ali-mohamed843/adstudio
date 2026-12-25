@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button, buttonStyles } from "@/components/ui/button";
 
-const COLOURS = ["bg-gold", "bg-lamp", "bg-person-3", "bg-paper"];
+const COLOURS = ["bg-lime-light", "bg-lamp", "bg-person-3", "bg-paper"];
 const COUNT_MS = 1600;
 
 /** Spread by arithmetic instead of chance, so the server and the browser draw the same pieces. */
@@ -44,7 +44,7 @@ export function Celebration({ images, plan }: { images: number; plan: string }) 
   }, [images, run]);
 
   return (
-    <main className="relative grid min-h-dvh place-items-center overflow-hidden bg-tang p-6 text-night">
+    <main className="relative grid min-h-dvh place-items-center overflow-hidden bg-lime p-6 text-night">
       <div key={run} aria-hidden className="motion-only">
         {PIECES.map(({ colour, style }) => (
           <span key={style.left} className={`absolute -top-15 animate-fall ${colour}`} style={style} />
@@ -59,7 +59,7 @@ export function Celebration({ images, plan }: { images: number; plan: string }) 
             strokeWidth="7"
             strokeLinecap="round"
             strokeLinejoin="round"
-            className="animate-draw fill-none stroke-gold"
+            className="animate-draw fill-none stroke-lime-light"
           />
         </svg>
         <p aria-hidden className="mt-3.5 mb-1 display text-[clamp(7.5rem,24vw,18.75rem)] tabular-nums">
@@ -75,7 +75,7 @@ export function Celebration({ images, plan }: { images: number; plan: string }) 
           <Link href="/chats/new" className={buttonStyles("dark", "min-h-15 bg-night px-8 text-lg")}>
             Start shooting
           </Link>
-          <Button variant="secondary" className="motion-only min-h-15 px-7 hover:bg-tang-light" onClick={() => setRun(run + 1)}>
+          <Button variant="secondary" className="motion-only min-h-15 px-7 hover:bg-lime-light" onClick={() => setRun(run + 1)}>
             Celebrate again
           </Button>
         </div>

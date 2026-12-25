@@ -2,45 +2,44 @@
 
 /*
  * The only place colours, type, corners and motion are defined.
- * The look is a photo studio at sunset: cream walls, wine ink, tangerine light. When a
- * photo is being made the room goes dark, and the finished photo develops.
+ * The look is a photo turntable: a pine green table lit by one electric lime ring, on cream.
+ * Lime is a light, not an ink: it goes behind dark text or on pine, never as text or a thin
+ * line on cream. When a photo is being made the room goes dark, and the photo develops.
  */
 @theme {
   --color-*: initial;
   --color-cream: #fbf1dc;
-  --color-sun: #fdecd0;
-  --color-sand: #f8dfb8;
+  --color-mist: #eff1d5;
+  --color-sage: #dbe6c1;
   --color-paper: #fffdf7;
-  --color-ink: #43101f;
-  --color-ink-soft: #74404e;
-  --color-edge: #e3cdbb;
-  --color-night: #2e0814;
-  --color-stage: #1c040c;
-  --color-plum: #541a2b;
-  --color-plum-light: #6b2a3c;
-  --color-lamp: #ffeed3;
-  --color-tang: #ff6a2b;
-  --color-tang-light: #ff8450;
-  --color-gold: #ffc94d;
+  --color-ink: #10261d;
+  --color-ink-soft: #46604f;
+  --color-edge: #cdd6bd;
+  --color-night: #0a1a13;
+  --color-stage: #06110c;
+  --color-pine: #1b3a2c;
+  --color-pine-light: #2f5a45;
+  --color-lamp: #f3ffe2;
+  --color-lime: #c8ff2e;
+  --color-lime-light: #dcff7d;
+  --color-petal: #ff9fe0;
   --color-danger: #a61b12;
   --color-danger-wash: #ffe1d6;
 
   /* One of these per person, chosen from their id. */
-  --color-person-1: #ffc94d;
-  --color-person-2: #ff9a70;
-  --color-person-3: #f3c3b2;
-  --color-person-4: #cdd08a;
-  --color-person-5: #e9b7c6;
+  --color-person-1: #c8ff2e;
+  --color-person-2: #ff9fe0;
+  --color-person-3: #8fe3b4;
+  --color-person-4: #ffd0ef;
+  --color-person-5: #e2f59a;
 
   --font-sans: var(--font-instrument), system-ui, sans-serif;
   --font-display: var(--font-anybody), "Arial Black", sans-serif;
 
   --radius-control: 1.0625rem;
-  --radius-photo: 1.5rem;
-  --radius-panel: 1.75rem;
-  /* The one large corner that marks the picture or panel that matters most. */
-  --radius-sweep: 5.5rem;
-  --radius-wall: 11.25rem;
+  --radius-photo: 1.75rem;
+  --radius-panel: 2.25rem;
+  --radius-slab: 2.75rem;
 
   --ease-spring: cubic-bezier(0.2, 1.6, 0.4, 1);
   --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -55,6 +54,7 @@
   --animate-draw: draw 0.6s 0.5s ease-out backwards;
   --animate-fall: fall 4s cubic-bezier(0.3, 0.5, 0.6, 1) both;
   --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-tune: tune 0.7s var(--ease-settle) backwards;
 
   @keyframes rise {
     from {
@@ -127,6 +127,13 @@
       transform: translate(40px, 120vh) rotate(620deg);
     }
   }
+  /* Letters widen into place, like a dial finding its station. */
+  @keyframes tune {
+    from {
+      opacity: 0;
+      font-stretch: 50%;
+    }
+  }
   @keyframes shimmer {
     from {
       background-position: 100% 0;
@@ -182,6 +189,13 @@
 
 @utility outline-soft {
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, currentColor 28%, transparent);
+}
+
+/* The lit ring around the one picture that is chosen. The dark line keeps it clear on cream. */
+@utility halo {
+  box-shadow:
+    0 0 0 3px var(--color-ink),
+    0 0 0 7px var(--color-lime);
 }
 
 @utility link {

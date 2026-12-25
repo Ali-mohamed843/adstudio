@@ -95,7 +95,7 @@ function Says({ author, mine, at, picture, children }: SaysProps) {
         <p
           className={cn(
             "max-w-full rounded-[1.25rem] px-4.5 py-2.5 wrap-anywhere whitespace-pre-wrap transition-colors duration-700",
-            mine ? "rounded-tr-md bg-ink text-lamp dark-room:bg-plum-light" : "rounded-tl-md bg-paper text-ink",
+            mine ? "rounded-tr-md bg-ink text-lamp dark-room:bg-pine-light" : "rounded-tl-md bg-paper text-ink",
           )}
         >
           {children}
@@ -130,8 +130,8 @@ function Shots({ item, author, projectId, selectedId, onSelect }: ShotsProps) {
           <li
             key={shot.id}
             className={cn(
-              "overflow-hidden rounded-[1.25rem] bg-stage text-lamp ring-tang transition-shadow",
-              shot.id === selectedId && "ring-4",
+              "overflow-hidden rounded-[1.25rem] bg-stage text-lamp transition-shadow",
+              shot.id === selectedId && "halo",
             )}
             style={{ aspectRatio: `${width} / ${height}` }}
           >
@@ -156,7 +156,7 @@ function Shots({ item, author, projectId, selectedId, onSelect }: ShotsProps) {
             ) : shot.status === "PENDING" ? (
               <div
                 aria-hidden
-                className="h-full animate-scan border-t-3 border-tang bg-linear-to-b from-tang/50 to-transparent to-45%"
+                className="h-full animate-scan border-t-3 border-lime bg-linear-to-b from-lime/50 to-transparent to-45%"
                 style={{ animationDelay: `${index * 0.18}s` }}
               />
             ) : (

@@ -51,7 +51,7 @@ export function PhotoSheet({ projectId, photos, total, selected, productPhotos, 
                   aria-pressed={photo.id === selected.id}
                   aria-label={`${photo.prompt}, asked for by ${people[photo.userId].name}`}
                   onClick={() => onSelect(photo.id)}
-                  className="relative block aspect-square w-full animate-pop overflow-hidden rounded-control bg-stage ring-tang aria-pressed:ring-4"
+                  className="relative block aspect-square w-full animate-pop overflow-hidden rounded-control bg-stage aria-pressed:halo"
                 >
                   <Image src={photo.small} alt="" width={120} height={120} unoptimized className="size-full object-cover" />
                   <Avatar person={people[photo.userId]} className="absolute bottom-1.5 left-1.5 size-6 rounded-bl-sm text-[0.6875rem]" />
@@ -78,7 +78,7 @@ function Selected({ projectId, photo, people }: { projectId: string; photo: Chat
   return (
     <>
       <div
-        className="relative overflow-hidden rounded-panel rounded-bl-sweep bg-stage transition-[aspect-ratio] duration-500"
+        className="relative overflow-hidden rounded-panel bg-stage transition-[aspect-ratio] duration-500"
         style={{ aspectRatio: `${width} / ${height}` }}
       >
         {[shown.before, shown.now].map(
@@ -126,8 +126,8 @@ function NothingYet() {
   return (
     <div className="space-y-3">
       <div aria-hidden className="grid grid-cols-2 gap-2.5">
-        {["rounded-bl-[3.75rem]", "", "", "rounded-tr-[3.75rem]"].map((corner, index) => (
-          <span key={index} className={`aspect-square rounded-[1.375rem] bg-sand dark-room:bg-plum ${corner}`} />
+        {[0, 1, 2, 3].map((place) => (
+          <span key={place} className="aspect-square rounded-[1.375rem] bg-sage dark-room:bg-pine" />
         ))}
       </div>
       <h2 className="pt-3 display text-2xl">Every photo stays here</h2>
@@ -184,7 +184,7 @@ function ProductPhoto({ photo, label }: { photo: ProductPhotoView; label: string
           type="button"
           aria-label={`Remove ${label}`}
           onClick={() => setAsking(true)}
-          className="absolute right-0 bottom-0 grid size-11 place-items-center rounded-tl-xl bg-paper text-ink hover:bg-sun"
+          className="absolute right-0 bottom-0 grid size-11 place-items-center rounded-tl-xl bg-paper text-ink hover:bg-mist"
         >
           <Trash2 className="size-4.5" aria-hidden />
         </button>

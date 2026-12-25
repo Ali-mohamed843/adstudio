@@ -60,7 +60,7 @@ export function drawAd(
     context.fill();
   } else {
     // Keeps the words readable on a bright or busy part of the photo.
-    context.shadowColor = "rgb(46 8 20 / 0.6)";
+    context.shadowColor = "rgb(10 26 19 / 0.6)";
     context.shadowBlur = layout.fontPx * 0.3;
     context.shadowOffsetY = layout.fontPx * 0.03;
   }

@@ -12,7 +12,7 @@ export function Compare({ before, after }: { before: VersionView; after: Version
   const { width, height } = AD_FORMATS[after.format];
   return (
     <div
-      className="relative mx-auto w-full overflow-hidden rounded-panel rounded-bl-sweep bg-stage"
+      className="relative mx-auto w-full overflow-hidden rounded-panel bg-stage"
       style={{ aspectRatio: `${width} / ${height}`, maxWidth: `calc((100dvh - 13rem) * ${width / height})` }}
     >
       <Image src={after.url!} alt={`After: ${after.message}`} fill unoptimized priority className="object-cover" />
@@ -39,7 +39,7 @@ export function Compare({ before, after }: { before: VersionView; after: Version
         onChange={(event) => setCut(event.target.valueAsNumber)}
         className="peer absolute inset-0 size-full cursor-ew-resize opacity-0"
       />
-      <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit] ring-tang ring-inset peer-focus-visible:ring-4" />
+      <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit] ring-lime ring-inset peer-focus-visible:ring-4" />
     </div>
   );
 }

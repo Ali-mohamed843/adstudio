@@ -47,20 +47,20 @@ export function FirstPhoto({ projectId }: { projectId?: string }) {
         onDragLeave={() => setDragging(false)}
         onDrop={drop}
         className={cn(
-          "relative grid aspect-square w-full max-w-75 animate-rise place-content-center place-items-center gap-3 overflow-hidden rounded-panel rounded-bl-sweep bg-paper p-6 text-ink outline-line transition-[scale,background-color] duration-300 ease-spring",
-          dragging && "scale-105 bg-gold",
+          "relative grid aspect-square w-full max-w-75 animate-rise place-content-center place-items-center gap-3 overflow-hidden rounded-panel bg-paper p-6 text-ink outline-line transition-[scale,background-color] duration-300 ease-spring",
+          dragging && "scale-105 bg-lime-light",
         )}
       >
         {busy ? (
           <>
-            <span aria-hidden className="absolute inset-0 animate-scan border-t-3 border-tang bg-linear-to-b from-tang/40 to-transparent to-45%" />
+            <span aria-hidden className="absolute inset-0 animate-scan border-t-3 border-lime bg-linear-to-b from-lime/40 to-transparent to-45%" />
             <span role="status" className="relative display text-3xl">
               {state.step === "uploading" ? `${state.percent}%` : "Checking"}
             </span>
           </>
         ) : (
           <>
-            <span className="grid size-16 place-items-center rounded-full bg-tang text-night">
+            <span className="grid size-16 place-items-center rounded-full bg-lime text-night">
               <Plus className="size-7" aria-hidden />
             </span>
             <span className="text-[1.1875rem] font-semibold">

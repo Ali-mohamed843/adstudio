@@ -15,7 +15,7 @@ export function NotFoundScreen() {
           Go to your chats
         </Link>
       </div>
-      <div className="relative min-h-95 flex-[1_1_26rem] overflow-hidden rounded-bl-wall">
+      <div className="relative m-4 min-h-95 flex-[1_1_24rem] overflow-hidden rounded-slab">
         <Image src="/studio/pool-wide.webp" alt="" fill sizes="50vw" className="origin-[0%_60%] scale-170 object-cover object-left" />
       </div>
     </div>

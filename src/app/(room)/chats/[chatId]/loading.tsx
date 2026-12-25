@@ -16,8 +16,8 @@ export default function ChatLoading() {
         </div>
         <Skeleton className="h-14 w-2/5 self-end" />
       </div>
-      <div className="hidden w-72 shrink-0 bg-sun p-5 md:block lg:w-80 xl:w-93">
-        <Skeleton className="aspect-square rounded-panel rounded-bl-sweep" />
+      <div className="hidden w-72 shrink-0 bg-mist p-5 md:block lg:w-80 xl:w-93">
+        <Skeleton className="aspect-square rounded-panel" />
       </div>
     </div>
   );

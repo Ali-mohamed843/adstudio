@@ -8,9 +8,9 @@ export const metadata: Metadata = { title: "New chat" };
 export default async function NewChatPage() {
   await requireWorkspace();
   return (
-    <div className="min-h-dvh">
+    <div className="pb-24">
       <h1 className="sr-only">New chat</h1>
-      <div className="grid min-h-dvh pb-24 md:pb-0">
+      <div className="grid min-h-[calc(100dvh-10.5rem)]">
         <FirstPhoto />
       </div>
     </div>

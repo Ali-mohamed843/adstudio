@@ -148,7 +148,7 @@ export function ExportEditor({ projectId, projectName, credits, data }: Props) {
               format={format}
               headline={headline}
               onMove={move}
-              className="mx-auto max-w-[min(38rem,calc(70dvh*var(--ratio)))] rounded-panel rounded-bl-[6.875rem]"
+              className="mx-auto max-w-[min(38rem,calc(70dvh*var(--ratio)))] rounded-panel"
             />
             <div role="group" aria-label="Size to write on" className="mt-4 flex flex-wrap justify-center gap-2">
               {FORMATS.map((id) => (

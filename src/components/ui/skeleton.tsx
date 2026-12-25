@@ -6,7 +6,7 @@ export function Skeleton({ className }: { className?: string }) {
     <div
       aria-hidden
       className={cn(
-        "animate-shimmer rounded-photo bg-size-[300%_100%] bg-linear-100 from-sand from-35% via-cream via-50% to-sand to-65%",
+        "animate-shimmer rounded-photo bg-size-[300%_100%] bg-linear-100 from-sage from-35% via-cream via-50% to-sage to-65%",
         className,
       )}
     />
