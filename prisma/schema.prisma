@@ -116,6 +116,8 @@ enum JobKind {
   GENERATE
   /// One changed copy of an existing ad.
   EDIT
+  /// An existing ad with more scene around it, to fit another format.
+  EXTEND
 }
 
 enum JobStatus {
@@ -134,7 +136,7 @@ model GenerationJob {
   /// Null once the photo was removed. The finished ads stay.
   photoId         String?   @db.Uuid
   kind            JobKind   @default(GENERATE)
-  /// The ad an EDIT starts from. Null for GENERATE.
+  /// The ad an EDIT or EXTEND starts from. Null for GENERATE.
   sourceId        String?   @db.Uuid
   /// The first ad of that chain, so one query finds a whole version history.
   rootId          String?   @db.Uuid
@@ -187,9 +189,22 @@ model AdVersion {
   job     GenerationJob @relation("Result", fields: [jobId], references: [id], onDelete: Restrict)
   project Project       @relation(fields: [projectId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
 
-  edits  GenerationJob[] @relation("Source")
-  family GenerationJob[] @relation("Root")
+  edits    GenerationJob[] @relation("Source")
+  family   GenerationJob[] @relation("Root")
+  headline AdHeadline?
 
   @@unique([jobId, index])
   @@index([projectId, createdAt(sort: Desc)])
+}
+
+/// The headline of one ad version. It is drawn over the image when shown or exported, so
+/// the text stays editable and the image model can never misspell it.
+model AdHeadline {
+  versionId       String   @id @db.Uuid
+  /// Checked by headlineSchema in src/config/headline.ts on every write and read.
+  content         Json
+  updatedByUserId String
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+
+  version AdVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
 }

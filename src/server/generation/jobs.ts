@@ -8,13 +8,13 @@ import { getDb } from "@/server/db/client";
 import { getProject } from "@/server/projects/projects";
 import { deleteImage, loadImage, saveImage } from "@/server/storage/images";
 import { getImageProvider, ImageError, type ImageProvider, type ImageRequest } from "./image-provider";
-import { editPrompt, scenePrompt } from "./prompts";
+import { editPrompt, extendPrompt, scenePrompt } from "./prompts";
 
 /**
  * Owns the life of a paid request:
- *   startGeneration, startEdit  take the credits and write the job, in one transaction
- *   runJob                      claims the job and makes its images, after the response was sent
- *   failStuckJobs               refunds what a stopped server left behind
+ *   start…         take the credits and write the job, in one transaction
+ *   runJob         claims the job and makes its images, after the response was sent
+ *   failStuckJobs  refunds what a stopped server left behind
  * Each image is settled once, by a conditional update on its PENDING state.
  */
 export type StartResult = { ok: true; jobId: string; versionId: string } | { ok: false; message: string };
@@ -35,7 +35,7 @@ type NewJob = {
   requestId: string;
   projectId: string;
   photoId: string | null;
-  kind: "GENERATE" | "EDIT";
+  kind: "GENERATE" | "EDIT" | "EXTEND";
   sourceId?: string;
   rootId?: string;
   prompt: string;
@@ -112,20 +112,38 @@ export async function startEdit(
   ctx: WorkspaceContext,
   input: { requestId: string; versionId: string; instruction: string },
 ): Promise<StartResult> {
+  const { requestId, versionId, instruction } = input;
+  return startFromVersion(ctx, { requestId, versionId, kind: "EDIT", prompt: instruction });
+}
+
+/** A new version of an ad in another format, with the added space filled by the image model. */
+export async function startExtend(
+  ctx: WorkspaceContext,
+  input: { requestId: string; versionId: string; format: AdFormatId },
+): Promise<StartResult> {
+  const { label, ratio } = AD_FORMATS[input.format];
+  return startFromVersion(ctx, { ...input, kind: "EXTEND", prompt: `Extended to ${label.toLowerCase()} ${ratio}` });
+}
+
+async function startFromVersion(
+  ctx: WorkspaceContext,
+  input: { requestId: string; versionId: string; kind: "EDIT" | "EXTEND"; prompt: string; format?: AdFormatId },
+): Promise<StartResult> {
   const source = await getDb().adVersion.findFirst({
     where: { id: input.versionId, workspaceId: ctx.workspaceId, status: "READY", project: { archivedAt: null } },
     include: { job: { select: { photoId: true, format: true, rootId: true } } },
   });
   if (!source) return { ok: false, message: "This version isn’t ready to edit." };
+  if (input.format === source.job.format) return { ok: false, message: "The ad already has this format." };
   return startJob(ctx, {
     requestId: input.requestId,
     projectId: source.projectId,
     photoId: source.job.photoId,
-    kind: "EDIT",
+    kind: input.kind,
     sourceId: source.id,
     rootId: source.job.rootId ?? source.id,
-    prompt: input.instruction,
-    format: source.job.format,
+    prompt: input.prompt,
+    format: input.format ?? source.job.format,
     count: 1,
   });
 }
@@ -179,7 +197,8 @@ async function prepare(job: JobInputs): Promise<ImageRequest> {
   if (!publicId || !version) throw new Error("An edit needs a finished source image.");
   // The photo keeps the product accurate over many edits. Without it, editing still works.
   const images = await Promise.all([loadImage({ publicId, version }), ...(job.photo ? [loadImage(job.photo)] : [])]);
-  return { model: "detail", prompt: editPrompt(job.prompt, images.length > 1), images, width, height };
+  const prompt = job.kind === "EXTEND" ? extendPrompt() : editPrompt(job.prompt, images.length > 1);
+  return { model: "detail", prompt, images, width, height };
 }
 
 /** Runs after the response. Calling it twice is harmless: only one call can claim the job. */

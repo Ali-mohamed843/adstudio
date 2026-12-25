@@ -111,6 +111,20 @@ export async function deleteImage(publicId: string): Promise<void> {
   }
 }
 
+/** Exactly this size, as PNG. When the shape differs, Cloudinary crops around the subject. */
+export function croppedUrl(
+  image: { publicId: string; version: string },
+  size: { width: number; height: number },
+): string {
+  return client().url(image.publicId, {
+    type: TYPE,
+    sign_url: true,
+    version: image.version,
+    format: "png",
+    transformation: [{ width: size.width, height: size.height, crop: "fill", gravity: "auto" }],
+  });
+}
+
 export function imageUrl(image: { publicId: string; version: string }, width: number): string {
   return client().url(image.publicId, {
     type: TYPE,

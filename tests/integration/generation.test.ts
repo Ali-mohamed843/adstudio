@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, expect, it, vi } from "vitest";
+import { EMPTY_HEADLINE } from "@/config/headline";
 import type { WorkspaceContext } from "@/server/auth/session";
 import type { ImageRequest } from "@/server/generation/image-provider";
 
@@ -7,6 +8,7 @@ const storage = vi.hoisted(() => ({
   loadImage: vi.fn(),
   saveImage: vi.fn(),
   deleteImage: vi.fn(),
+  croppedUrl: vi.fn(),
   imageUrl: vi.fn(({ publicId }: { publicId: string }) => `https://example.test/${publicId}`),
 }));
 vi.mock("@/server/storage/images", () => storage);
@@ -21,8 +23,9 @@ vi.mock("@/server/generation/image-provider", async (original) => ({
 const { getDb } = await import("@/server/db/client");
 const { getCreditBalance } = await import("@/server/credits/credits");
 const { ImageError } = await import("@/server/generation/image-provider");
-const { failStuckJobs, runJob, startEdit, startGeneration } = await import("@/server/generation/jobs");
+const { failStuckJobs, runJob, startEdit, startExtend, startGeneration } = await import("@/server/generation/jobs");
 const { getStudio, listJobs } = await import("@/server/generation/versions");
+const { getExport, saveHeadline } = await import("@/server/headlines/headlines");
 const { createProject } = await import("@/server/projects/projects");
 const { ensureWorkspace } = await import("@/server/workspaces/workspaces");
 
@@ -37,6 +40,7 @@ beforeEach(async () => {
   storage.loadImage.mockResolvedValue(Buffer.from("photo"));
   storage.saveImage.mockResolvedValue({ version: "1", format: "png", width: 1024, height: 1024, bytes: 1 });
   storage.imageUrl.mockImplementation(({ publicId }) => `https://example.test/${publicId}`);
+  storage.croppedUrl.mockImplementation(({ publicId }, { width }) => `https://example.test/${publicId}/${width}`);
   provider.mockResolvedValue(Buffer.from("ad"));
   getImageProvider.mockReturnValue(provider);
 
@@ -222,4 +226,42 @@ it("refuses to edit an unfinished ad or another workspace's ad", async () => {
   await ensureWorkspace(outsider.workspaceId);
   expect(await startEdit(outsider, { ...input, versionId: v1 })).toMatchObject({ ok: false });
   expect(await getStudio(outsider, { projectId, versionId: v1 })).toBeNull();
+});
+
+it("extends an ad to another format once, as a new version", async () => {
+  const v1 = await firstAd();
+  const input = { requestId: randomUUID(), versionId: v1, format: "LANDSCAPE" as const };
+  const results = await Promise.all([startExtend(owner, input), startExtend(owner, input)]);
+  expect(results[1]).toEqual(results[0]);
+  if (!results[0].ok) throw new Error(results[0].message);
+  await runJob(results[0].jobId);
+
+  expect(provider.mock.lastCall![0]).toMatchObject({ model: "detail", width: 1536, height: 864 });
+  const studio = await getStudio(owner, { projectId, versionId: results[0].versionId });
+  expect(studio?.selected).toMatchObject({ parentId: v1, format: "LANDSCAPE", status: "READY" });
+  expect(await balance()).toBe(8);
+});
+
+it("doesn't charge for extending to the format an ad already has", async () => {
+  const v1 = await firstAd();
+  const input = { requestId: randomUUID(), versionId: v1, format: "PORTRAIT" as const };
+  expect(await startExtend(owner, input)).toMatchObject({ ok: false });
+  expect(await balance()).toBe(9);
+});
+
+it("saves a headline for its own workspace only", async () => {
+  const v1 = await firstAd();
+  const headline = { ...EMPTY_HEADLINE, text: "Summer, bottled" };
+  const outsider = { workspaceId: `org_${randomUUID()}`, userId: "user_outsider", isAdmin: true };
+  expect(await saveHeadline(outsider, v1, headline)).toBe(false);
+  expect(await getExport(outsider, { projectId, versionId: v1 })).toBeNull();
+
+  expect(await saveHeadline(owner, v1, headline)).toBe(true);
+  expect((await getExport(owner, { projectId, versionId: v1 }))?.headline).toEqual(headline);
+});
+
+it("opens with an empty headline when the saved one can't be read", async () => {
+  const v1 = await firstAd();
+  await db.adHeadline.create({ data: { versionId: v1, content: { old: true }, updatedByUserId: "user" } });
+  expect((await getExport(owner, { projectId, versionId: v1 }))?.headline).toEqual(EMPTY_HEADLINE);
 });

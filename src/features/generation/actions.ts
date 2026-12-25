@@ -3,8 +3,8 @@
 import { refresh } from "next/cache";
 import { after } from "next/server";
 import { requireWorkspace } from "@/server/auth/session";
-import { runJob, startEdit, startGeneration, type StartResult } from "@/server/generation/jobs";
-import { editSchema, generateSchema } from "./schemas";
+import { runJob, startEdit, startExtend, startGeneration, type StartResult } from "@/server/generation/jobs";
+import { editSchema, extendSchema, generateSchema } from "./schemas";
 
 export async function generateAdsAction(input: unknown): Promise<StartResult> {
   const ctx = await requireWorkspace();
@@ -20,6 +20,14 @@ export async function editAdAction(input: unknown): Promise<StartResult> {
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
   return runAfterResponse(await startEdit(ctx, parsed.data));
+}
+
+export async function extendAdAction(input: unknown): Promise<StartResult> {
+  const ctx = await requireWorkspace();
+  const parsed = extendSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Reload the page and try again." };
+
+  return runAfterResponse(await startExtend(ctx, parsed.data));
 }
 
 function runAfterResponse(result: StartResult): StartResult {
