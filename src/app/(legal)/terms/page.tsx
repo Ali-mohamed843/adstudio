@@ -7,11 +7,11 @@ export default function TermsPage() {
   return (
     <>
       <h1>Terms</h1>
-      <p className="rounded-control bg-cobalt-wash p-3 font-medium">This is a draft and not yet a legal document.</p>
-      <h2>Credits</h2>
+      <p className="mt-5.5 rounded-2xl bg-gold px-4.5 py-3.5 font-semibold">This is a draft and not yet a legal document.</p>
+      <h2>Images</h2>
       <p>
-        One credit makes one image. The credit for an image that fails is returned. Unused credits end with each period
-        and are not carried over.
+        One image is one new photo or one change. If a photo fails, the image is returned. Unused images end with each
+        period and are not carried over.
       </p>
       <h2>Plans</h2>
       <p>An upgrade starts at once. A canceled plan works until the period that was paid for ends.</p>

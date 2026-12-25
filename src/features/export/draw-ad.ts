@@ -15,9 +15,22 @@ export async function loadPicture(url: string): Promise<HTMLImageElement> {
   return image;
 }
 
+export type Pictures = (format: AdFormatId) => Promise<HTMLImageElement>;
+
+/** Loads each format's picture once. After a failure, the next ask tries again. */
+export function pictureLoader(urls: Record<AdFormatId, string>): Pictures {
+  const known = new Map<AdFormatId, Promise<HTMLImageElement>>();
+  return (format) => {
+    const loading = known.get(format) ?? loadPicture(urls[format]);
+    known.set(format, loading);
+    loading.catch(() => known.delete(format));
+    return loading;
+  };
+}
+
 export async function loadFont(headline: Headline): Promise<void> {
-  const { weight, family } = FONTS[headline.font];
-  if (headline.text.trim()) await document.fonts.load(`${weight} 40px ${family}`, headline.text);
+  const { style, family } = FONTS[headline.font];
+  if (headline.text.trim()) await document.fonts.load(`${style} 40px ${family}`, headline.text);
 }
 
 export function drawAd(
@@ -32,8 +45,8 @@ export function drawAd(
   context.drawImage(picture, 0, 0, width, height);
   if (!headline.text.trim()) return;
 
-  const { weight, family } = FONTS[headline.font];
-  const setFontSize = (px: number) => (context.font = `${weight} ${px}px ${family}`);
+  const { style, family } = FONTS[headline.font];
+  const setFontSize = (px: number) => (context.font = `${style} ${px}px ${family}`);
   const layout = layoutText(headline.text, headline.placement[format], { width, height }, (text, px) => {
     setFontSize(px);
     return context.measureText(text).width;
@@ -45,6 +58,11 @@ export function drawAd(
     context.beginPath();
     context.roundRect(box.left, box.top, box.width, box.height, padding * 0.6);
     context.fill();
+  } else {
+    // Keeps the words readable on a bright or busy part of the photo.
+    context.shadowColor = "rgb(46 8 20 / 0.6)";
+    context.shadowBlur = layout.fontPx * 0.3;
+    context.shadowOffsetY = layout.fontPx * 0.03;
   }
 
   setFontSize(layout.fontPx);

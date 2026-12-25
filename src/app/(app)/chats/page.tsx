@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { Page, PageHeading } from "@/components/page";
 import { buttonStyles } from "@/components/ui/button";
@@ -56,7 +57,8 @@ export default async function ChatsPage({ searchParams }: PageProps<"/chats">) {
 
 function FirstVisit() {
   return (
-    <div className="flex min-h-[70dvh] flex-col justify-center">
+    <div className="flex min-h-[70dvh] flex-wrap items-center gap-14">
+      <div className="flex-[1_1_24rem]">
       <h1 className="animate-rise display text-[clamp(2.625rem,6vw,5.25rem)]">Your studio is ready</h1>
       <p className="my-5 max-w-md animate-rise text-xl">
         Start a chat, add your product photo and bring in whoever should see it.
@@ -69,6 +71,13 @@ function FirstVisit() {
           See your team
         </Link>
       </div>
+      </div>
+      <figure className="mx-auto w-full max-w-90 animate-swing [animation-delay:0.2s]">
+        <div className="rotate-3 rounded-lg bg-paper p-2.5 pb-3.5 shadow-[0_18px_40px_rgb(46_8_20/0.35)]">
+          <Image src="/studio/product.webp" alt="" width={700} height={700} priority className="rounded-[3px]" />
+          <figcaption className="mt-2.5 text-center font-semibold">Your product goes here</figcaption>
+        </div>
+      </figure>
     </div>
   );
 }

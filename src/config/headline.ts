@@ -3,7 +3,7 @@ import type { AdFormatId } from "./ads";
 
 /** The shape of a saved headline, shared by the editor and the server. */
 export const HEADLINE_MAX = 120;
-export const HEADLINE_FONTS = ["grotesk", "poster", "serif", "arabic"] as const;
+export const HEADLINE_FONTS = ["wide", "poster", "serif", "arabic", "grotesk"] as const;
 export type HeadlineFont = (typeof HEADLINE_FONTS)[number];
 
 const hex = z.string().regex(/^#[0-9a-f]{6}$/i);
@@ -36,8 +36,8 @@ const top: Placement = { x: 50, y: 14, size: 9 };
 
 export const EMPTY_HEADLINE: Headline = {
   text: "",
-  font: "grotesk",
-  color: "#ffffff",
+  font: "wide",
+  color: "#fff7e8",
   background: null,
   align: "center",
   placement: { SQUARE: top, PORTRAIT: top, LANDSCAPE: top } satisfies Record<AdFormatId, Placement>,

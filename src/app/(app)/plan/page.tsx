@@ -1,71 +1,91 @@
-import { PricingTable } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { clerkAppearance } from "@/components/clerk-appearance";
-import { PLANS } from "@/config/plans";
+import { Page, PageHeading } from "@/components/page";
+import { buttonStyles } from "@/components/ui/button";
+import { PLANS, type PlanId } from "@/config/plans";
+import { CancelPlanButton, ChoosePlanButton } from "@/features/billing/plan-buttons";
+import { PlanCard } from "@/features/billing/plan-card";
 import { requireWorkspace } from "@/server/auth/session";
-import { getPlan, syncPlan } from "@/server/billing/plan";
-import { getCreditBalance } from "@/server/credits/credits";
+import { getOffers } from "@/server/billing/offers";
+import { getPlan, trySyncPlan } from "@/server/billing/plan";
+import { getCreditBalance, getsFreeCredits } from "@/server/credits/credits";
 
-export const metadata: Metadata = { title: "Plan" };
+export const metadata: Metadata = { title: "Plan and images" };
 
-const date = new Intl.DateTimeFormat("en", { dateStyle: "long", timeZone: "UTC" });
+const IDS = Object.keys(PLANS) as PlanId[];
+const date = new Intl.DateTimeFormat("en", { day: "numeric", month: "long", timeZone: "UTC" });
 
 export default async function PlanPage() {
   const ctx = await requireWorkspace();
   // Someone returning from checkout sees their plan at once, even if the webhook is late.
-  const checked = await syncPlan(ctx.workspaceId).then(
-    () => true,
-    (cause: Error) => {
-      console.error("billing.sync_failed", { workspaceId: ctx.workspaceId, reason: cause.message });
-      return false;
-    },
-  );
+  const [checked, offers] = await Promise.all([trySyncPlan(ctx.workspaceId), getOffers()]);
   const credits = await getCreditBalance(ctx);
-  const { plan, planPeriodEnd, planPastDue } = await getPlan(ctx.workspaceId);
-  const { name, monthlyCredits, seats } = PLANS[plan];
+  const { plan: current, planPeriodEnd, planPastDue } = await getPlan(ctx.workspaceId);
+
+  const isUnfunded = current === "free" && !(await getsFreeCredits(ctx.workspaceId));
 
   return (
-    <div className="space-y-8">
-      <h1 className="text-3xl font-bold">Plan</h1>
+    <Page>
+      <PageHeading
+        title="Pick your pace"
+        note={`${credits} ${credits === 1 ? "image" : "images"} left until ${planPeriodEnd ? date.format(planPeriodEnd) : "the month ends"}`}
+      >
+        <Link href="/plan/history" className={buttonStyles("secondary")}>
+          Where your images went
+        </Link>
+      </PageHeading>
 
-      <section className="rounded-panel bg-paper p-6">
-        <h2 className="text-xl font-bold">{name}</h2>
-        <p className="mt-1">
-          {credits} credits left. The plan includes {monthlyCredits} credits a month and {seats} team members.
+      {isUnfunded && (
+        <p className="mb-5 rounded-2xl bg-gold px-4.5 py-3.5 font-semibold">
+          The free images go to one team per person, and yours go to another team. This team needs a plan to shoot.
         </p>
-        <p className="mt-1 text-sm text-ink-soft">
-          Unused credits end {planPeriodEnd ? `on ${date.format(planPeriodEnd)}` : "with the calendar month"}. One credit
-          makes one image.
-        </p>
-        {planPastDue && (
-          <p role="alert" className="mt-3 text-danger">
-            The last payment didn’t go through. New credits arrive once it is paid.
-          </p>
-        )}
-        {!checked && (
-          <p role="status" className="mt-3 text-sm text-ink-soft">
-            We couldn’t check for recent payments. Reload the page in a minute if you just paid.
-          </p>
-        )}
-        <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 font-medium text-cobalt underline underline-offset-2">
-          <Link href="/plan/history">Credit history</Link>
-          {ctx.isAdmin && plan !== "free" && (
-            <Link href="/workspace/organization-billing">Invoices and payment methods</Link>
-          )}
-        </div>
-      </section>
-
-      {ctx.isAdmin ? (
-        <section aria-labelledby="plans" className="space-y-4">
-          <h2 id="plans" className="text-xl font-bold">
-            Change plan
-          </h2>
-          <PricingTable for="organization" newSubscriptionRedirectUrl="/plan" appearance={clerkAppearance} />
-        </section>
-      ) : (
-        <p>Ask a workspace admin to change the plan.</p>
       )}
-    </div>
+      {planPastDue && (
+        <p role="alert" className="mb-5 rounded-2xl bg-danger-wash px-4.5 py-3.5 font-semibold text-danger">
+          The last payment didn’t go through. New images arrive once it is paid.
+        </p>
+      )}
+      {!checked && (
+        <p role="status" className="mb-5 rounded-2xl bg-sun px-4.5 py-3.5">
+          We couldn’t check for recent payments. Reload the page in a minute if you just paid.
+        </p>
+      )}
+
+      <ul className="grid gap-4.5 sm:grid-cols-[repeat(auto-fit,minmax(15.5rem,1fr))]">
+        {IDS.map((plan, index) => {
+          const offer = offers?.[plan];
+          const isUpgrade = index > IDS.indexOf(current);
+          return (
+            <PlanCard key={plan} plan={plan} index={index} price={plan === "free" ? "$0" : (offer?.price ?? null)}>
+              {plan === current ? (
+                <p className="mt-auto grid min-h-13 place-items-center rounded-full font-semibold outline-soft">Your plan</p>
+              ) : !ctx.isAdmin ? null : plan === "free" ? (
+                <CancelPlanButton />
+              ) : (
+                offer && (
+                  <ChoosePlanButton
+                    clerkPlanId={offer.clerkPlanId}
+                    label={`${isUpgrade ? "Go" : "Switch to"} ${PLANS[plan].name}`}
+                    variant={plan === "pro" ? "primary" : "dark"}
+                    isUpgrade={isUpgrade}
+                  />
+                )
+              )}
+            </PlanCard>
+          );
+        })}
+      </ul>
+
+      <p className="mt-6 max-w-160">
+        One image is one new photo or one change. If a photo fails, the image comes back. Unused images end with the
+        month.
+      </p>
+      {!ctx.isAdmin && <p className="mt-3 font-semibold">Ask a team admin to change the plan.</p>}
+      {ctx.isAdmin && current !== "free" && (
+        <Link href="/workspace/settings/organization-billing" className="mt-3 inline-flex min-h-11 items-center link">
+          Invoices and payment methods
+        </Link>
+      )}
+    </Page>
   );
 }

@@ -17,6 +17,23 @@ export type CreditLine = {
 
 const images = (count: number) => (count === 1 ? "1 image" : `${count} images`);
 
+/** Who used how many images since the period began. Images that failed were given back and don't count. */
+export async function getUsageByPerson(
+  ctx: WorkspaceContext,
+  now = new Date(),
+): Promise<{ userId: string; images: number }[]> {
+  const { planPeriodStart } = await getDb().workspace.findUniqueOrThrow({
+    where: { id: ctx.workspaceId },
+    select: { planPeriodStart: true },
+  });
+  const since = planPeriodStart ?? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  return getDb().$queryRaw`
+    SELECT j."createdByUserId" AS "userId", COUNT(*)::int AS "images"
+    FROM "GenerationJob" j JOIN "AdVersion" v ON v."jobId" = j."id"
+    WHERE j."workspaceId" = ${ctx.workspaceId} AND j."createdAt" >= ${since} AND v."status" <> 'FAILED'
+    GROUP BY 1 ORDER BY 2 DESC, 1`;
+}
+
 export async function listCreditHistory(
   ctx: WorkspaceContext,
   before?: string,

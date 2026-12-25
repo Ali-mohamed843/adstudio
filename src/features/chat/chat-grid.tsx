@@ -32,7 +32,7 @@ export function ChatGrid({ chats, people }: { chats: ProjectPreview[]; people: P
             </span>
             <span className="mt-3.5 flex items-center gap-3">
               <span className="min-w-0 flex-1">
-                <span className="line-clamp-2 display text-[1.3125rem] wrap-anywhere">{chat.name}</span>
+                <span className="line-clamp-2 display text-[1.3125rem] leading-tight wrap-anywhere">{chat.name}</span>
                 <span className="mt-1 block truncate">
                   {chat.photoCount} {chat.photoCount === 1 ? "photo" : "photos"}
                   {chat.last && `, ${people[chat.last.userId].name}: ${chat.last.text}`}

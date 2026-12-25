@@ -25,6 +25,17 @@ export async function syncPlan(workspaceId: string): Promise<void> {
   }
 }
 
+/** For pages: false when Clerk can't be asked, so the page can say so and still open. */
+export async function trySyncPlan(workspaceId: string): Promise<boolean> {
+  try {
+    await syncPlan(workspaceId);
+    return true;
+  } catch (cause) {
+    console.error("billing.sync_failed", { workspaceId, reason: (cause as Error).message });
+    return false;
+  }
+}
+
 /** Safe to repeat: each paid period has one ledger key, so its credits arrive once. */
 export async function applyPlan(workspaceId: string, state: PlanState): Promise<void> {
   await getDb().$transaction(async (tx) => {
