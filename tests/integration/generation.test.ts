@@ -6,6 +6,7 @@ import type { ImageRequest } from "@/server/generation/image-provider";
 
 const storage = vi.hoisted(() => ({
   loadImage: vi.fn(),
+  loadPaddedImage: vi.fn(),
   saveImage: vi.fn(),
   deleteImage: vi.fn(),
   croppedUrl: vi.fn(),
@@ -38,6 +39,7 @@ let photoId: string;
 beforeEach(async () => {
   vi.resetAllMocks();
   storage.loadImage.mockResolvedValue(Buffer.from("photo"));
+  storage.loadPaddedImage.mockResolvedValue(Buffer.from("padded"));
   storage.saveImage.mockResolvedValue({ version: "1", format: "png", width: 1024, height: 1024, bytes: 1 });
   storage.imageUrl.mockImplementation(({ publicId }) => `https://example.test/${publicId}`);
   storage.croppedUrl.mockImplementation(({ publicId }, { width }) => `https://example.test/${publicId}/${width}`);
@@ -236,7 +238,14 @@ it("extends an ad to another format once, as a new version", async () => {
   if (!results[0].ok) throw new Error(results[0].message);
   await runJob(results[0].jobId);
 
-  expect(provider.mock.lastCall![0]).toMatchObject({ model: "detail", width: 1536, height: 864 });
+  expect(provider.mock.lastCall![0]).toMatchObject({
+    model: "detail",
+    width: 1536,
+    height: 864,
+    images: [Buffer.from("padded")],
+    fillTransparent: true,
+  });
+  expect(storage.loadPaddedImage.mock.lastCall![1]).toEqual({ width: 1536, height: 864 });
   const studio = await getStudio(owner, { projectId, versionId: results[0].versionId });
   expect(studio?.selected).toMatchObject({ parentId: v1, format: "LANDSCAPE", status: "READY" });
   expect(await balance()).toBe(8);
