@@ -9,7 +9,7 @@ export async function getMemberNames(userIds: string[]): Promise<(userId: string
   const names = new Map<string, string>();
   try {
     const { data } = await (await clerkClient()).users.getUserList({ userId: ids, limit: 100 });
-    for (const user of data) names.set(user.id, user.fullName ?? user.username ?? UNKNOWN);
+    for (const user of data) names.set(user.id, user.fullName ?? user.username ?? user.primaryEmailAddress?.emailAddress ?? UNKNOWN);
   } catch {
     console.error("members.names_failed", { count: ids.length });
   }

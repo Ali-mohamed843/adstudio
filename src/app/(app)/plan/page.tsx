@@ -48,14 +48,12 @@ export default async function PlanPage() {
             We couldn’t check for recent payments. Reload the page in a minute if you just paid.
           </p>
         )}
-        {ctx.isAdmin && plan !== "free" && (
-          <Link
-            href="/workspace/organization-billing"
-            className="mt-3 inline-block font-medium text-cobalt underline underline-offset-2"
-          >
-            Invoices and payment methods
-          </Link>
-        )}
+        <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 font-medium text-cobalt underline underline-offset-2">
+          <Link href="/plan/history">Credit history</Link>
+          {ctx.isAdmin && plan !== "free" && (
+            <Link href="/workspace/organization-billing">Invoices and payment methods</Link>
+          )}
+        </div>
       </section>
 
       {ctx.isAdmin ? (
