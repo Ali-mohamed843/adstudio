@@ -1,0 +1,15 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// A team workspace. The id is the Clerk organization id, so there is no second
+/// identifier to keep in sync. Names, members and roles stay in Clerk.
+model Workspace {
+  id        String   @id
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+}

@@ -1,0 +1,11 @@
+# Disposable PostgreSQL for the integration tests. Never point this at real data.
+services:
+  test-db:
+    image: postgres:16.4-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: adstudio_test
+    ports:
+      - "127.0.0.1:55432:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
