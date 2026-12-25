@@ -28,10 +28,32 @@ model Project {
   updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
   archivedAt      DateTime? @db.Timestamptz(3)
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  workspace Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  photos    ProductPhoto[]
 
   @@unique([workspaceId, requestId])
   /// Lets child tables reference (id, workspaceId), so a row can never point across workspaces.
   @@unique([id, workspaceId])
   @@index([workspaceId, archivedAt, createdAt(sort: Desc), id(sort: Desc)])
+}
+
+/// A product photo whose file was checked in Cloudinary before this row was written.
+model ProductPhoto {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  projectId        String   @db.Uuid
+  workspaceId      String
+  /// Cloudinary id. Unique, so confirming the same upload twice cannot add a second photo.
+  publicId         String   @unique
+  /// Cloudinary's upload version, as text because it is only ever put into a URL.
+  version          String
+  format           String
+  width            Int
+  height           Int
+  bytes            Int
+  uploadedByUserId String
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+
+  project Project @relation(fields: [projectId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+
+  @@index([projectId, createdAt(sort: Desc)])
 }

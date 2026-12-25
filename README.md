@@ -12,6 +12,7 @@ Next.js (App Router), Clerk, Prisma with PostgreSQL, Cloudinary, OpenAI.
 - Docker, for the integration tests only
 - A Clerk application with Organizations enabled and membership required
 - A PostgreSQL database (Prisma Postgres)
+- A Cloudinary account
 
 ## Run locally
 
@@ -42,4 +43,4 @@ npm run build
 | `prisma` | Database schema and migrations |
 | `tests` | Unit and integration tests |
 
-Each outside service has one owner: `src/server/db` for the database and `src/server/config/env.ts` for environment variables. Lint fails when interface code reaches past `src/server` to the database.
+Each outside service has one owner: `src/server/db` for the database, `src/server/storage` for Cloudinary and `src/server/config/env.ts` for environment variables. Lint fails when other code goes around them.
