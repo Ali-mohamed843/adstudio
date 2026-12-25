@@ -176,7 +176,7 @@ export function ExportEditor({ projectId, projectName, credits, data }: Props) {
         {format !== data.format && (
           <div className="flex flex-wrap items-center gap-3 rounded-panel bg-paper p-4">
             <p className="min-w-56 flex-1 text-sm text-ink-soft">
-              This picture is cropped around the product, for free. AI can add more scene instead, as a new version.
+              This is a free crop, so a large product can be cut off. AI can add more scene around the whole picture instead, as a new version.
             </p>
             <Button variant="secondary" onClick={extend} disabled={extending || credits < CREDITS_PER_IMAGE}>
               {extending ? "Starting…" : `Extend with AI for ${CREDITS_PER_IMAGE} credit`}

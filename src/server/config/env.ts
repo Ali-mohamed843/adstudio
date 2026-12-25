@@ -16,6 +16,10 @@ const cloudinarySchema = z.object({
   CLOUDINARY_API_SECRET: z.string().min(1),
 });
 
+const clerkWebhookSchema = z.object({
+  CLERK_WEBHOOK_SIGNING_SECRET: z.string().min(1),
+});
+
 const imagesSchema = z.discriminatedUnion("IMAGE_PROVIDER", [
   z.object({ IMAGE_PROVIDER: z.literal("openai"), OPENAI_API_KEY: z.string().min(1) }),
   // Costs nothing and returns the product photo itself. For interface work and tests.
@@ -35,6 +39,7 @@ function read<T extends z.ZodType>(service: string, schema: T, values: unknown =
 export const env = {
   database: () => read("Database", databaseSchema),
   cloudinary: () => read("Cloudinary", cloudinarySchema),
+  clerkWebhook: () => read("Clerk webhooks", clerkWebhookSchema),
   images: () =>
     read("Image generation", imagesSchema, { ...process.env, IMAGE_PROVIDER: process.env.IMAGE_PROVIDER || "openai" }),
 };
