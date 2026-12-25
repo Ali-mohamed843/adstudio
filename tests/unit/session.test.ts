@@ -11,6 +11,7 @@ const { protect, redirect, ensureWorkspace } = vi.hoisted(() => ({
 
 vi.mock("@clerk/nextjs/server", () => ({ auth: { protect } }));
 vi.mock("next/navigation", () => ({ redirect }));
+vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("@/server/workspaces/workspaces", () => ({ ensureWorkspace }));
 
 const { requireWorkspace } = await import("@/server/auth/session");
