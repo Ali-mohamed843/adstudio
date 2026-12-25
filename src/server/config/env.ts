@@ -16,8 +16,14 @@ const cloudinarySchema = z.object({
   CLOUDINARY_API_SECRET: z.string().min(1),
 });
 
-function read<T extends z.ZodType>(service: string, schema: T): z.infer<T> {
-  const result = schema.safeParse(process.env);
+const imagesSchema = z.discriminatedUnion("IMAGE_PROVIDER", [
+  z.object({ IMAGE_PROVIDER: z.literal("openai"), OPENAI_API_KEY: z.string().min(1) }),
+  // Costs nothing and returns the product photo itself. For interface work and tests.
+  z.object({ IMAGE_PROVIDER: z.literal("fake") }),
+]);
+
+function read<T extends z.ZodType>(service: string, schema: T, values: unknown = process.env): z.infer<T> {
+  const result = schema.safeParse(values);
   if (!result.success) {
     // Report names only. Zod messages can echo the value, which may be a secret.
     const names = result.error.issues.map((issue) => issue.path.join(".")).join(", ");
@@ -29,4 +35,6 @@ function read<T extends z.ZodType>(service: string, schema: T): z.infer<T> {
 export const env = {
   database: () => read("Database", databaseSchema),
   cloudinary: () => read("Cloudinary", cloudinarySchema),
+  images: () =>
+    read("Image generation", imagesSchema, { ...process.env, IMAGE_PROVIDER: process.env.IMAGE_PROVIDER || "openai" }),
 };
