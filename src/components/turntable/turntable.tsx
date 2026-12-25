@@ -46,7 +46,7 @@ export function Turntable({ stands, table, label, isWaiting, className }: Props)
       <div aria-hidden>
         <div className={cn(styles.disc, "absolute -mb-3.5 aspect-square rounded-full bg-lime")} />
         <div className={cn(styles.disc, "absolute aspect-square rounded-full bg-ink bg-radial-[circle_at_50%_74%] from-pine-light via-pine via-38% to-ink to-74%")}>
-          <Ticks />
+          <Ticks className={styles.ticks} />
         </div>
       </div>
       {!isWaiting && (
@@ -136,9 +136,10 @@ const Photo = ({ src, isFirst }: { src: string; isFirst?: boolean }) => (
 
 const TICKS = Array.from({ length: 90 }, (_, index) => index * 4);
 
-function Ticks() {
+/** The marks around the edge of the table, seen from straight above. */
+export function Ticks({ className }: { className?: string }) {
   return (
-    <svg viewBox="-500 -500 1000 1000" className={cn(styles.ticks, "size-full")}>
+    <svg viewBox="-500 -500 1000 1000" className={cn("size-full", className)}>
       <circle r="385" fill="none" strokeWidth="3" className="stroke-lamp/28" />
       {TICKS.map((angle) => {
         const isLong = angle % 36 === 0;

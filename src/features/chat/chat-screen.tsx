@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowLeft, Images, Settings2, UserPlus } from "lucide-react";
+import { ArrowLeft, Images, Lightbulb, Settings2, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AvatarStack } from "@/components/ui/avatar";
 import { Button, buttonStyles } from "@/components/ui/button";
+import { LAMP_IS_OPEN } from "@/config/lamp";
 import { SettingsDialog } from "@/features/projects/settings-dialog";
 import { cn } from "@/lib/cn";
 import type { People } from "@/lib/people";
@@ -92,6 +93,16 @@ export function ChatScreen(props: Props) {
             <UserPlus className="size-5" aria-hidden />
             <span className="hidden lg:inline">Add people</span>
           </Link>
+          {LAMP_IS_OPEN && productPhotos.length > 0 && (
+            <Link
+              href={`/chats/${projectId}/light`}
+              aria-label="Phone lamp"
+              className={buttonStyles("secondary", "size-11.5 px-0 lg:w-auto lg:px-4.5")}
+            >
+              <Lightbulb className="size-5" aria-hidden />
+              <span className="hidden lg:inline">Phone lamp</span>
+            </Link>
+          )}
           <Button variant="secondary" aria-label="Chat settings" className="size-11.5 px-0" onClick={() => setSettings(true)}>
             <Settings2 className="size-5" aria-hidden />
           </Button>

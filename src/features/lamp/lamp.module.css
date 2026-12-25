@@ -1,0 +1,112 @@
+/*
+ * The product on its table, lit by one lamp. Lengths are shares of --tall, the height of the
+ * product. The lamp's place and light come from lightStyle() in light.ts, many times a second.
+ * A screen says how tall the product is and where it stands: --lamp-tall, --lamp-middle, --lamp-foot.
+ */
+.table {
+  --tall: var(--lamp-tall, min(50cqh, 33cqw));
+  container-type: size;
+}
+
+.spot {
+  left: var(--lamp-middle, 50%);
+  bottom: var(--lamp-foot, 27%);
+}
+
+.halo,
+.beam,
+.phone,
+.owner {
+  position: absolute;
+  left: calc(var(--x) * var(--tall));
+  bottom: calc(var(--y) * var(--tall));
+}
+
+.halo {
+  width: calc(var(--tall) * 3.1);
+  aspect-ratio: 1;
+  translate: -50% 50%;
+  background: radial-gradient(closest-side, var(--light), transparent);
+  opacity: calc(var(--power) * 0.42);
+}
+
+.beam {
+  width: calc(var(--reach) * var(--tall));
+  height: calc(var(--reach) * var(--tall) * 1.5);
+  transform-origin: 0 50%;
+  transform: translateY(50%) rotate(var(--aim));
+  background: conic-gradient(from 60deg at 0 50%, transparent 0deg, var(--light) 26deg, var(--light) 34deg, transparent 60deg);
+  mask-image: radial-gradient(farthest-side at 0 50%, black 10%, transparent);
+  mix-blend-mode: screen;
+  opacity: calc(var(--power) * 0.85);
+}
+
+.rim,
+.top {
+  position: absolute;
+  left: calc(var(--tall) * -1.2);
+  bottom: calc(var(--tall) * -0.43);
+  width: calc(var(--tall) * 2.4);
+  height: calc(var(--tall) * 0.86);
+}
+
+.ticks {
+  position: absolute;
+  top: 50%;
+  aspect-ratio: 1;
+  height: auto;
+  transform: translateY(-50%) scaleY(0.358);
+}
+
+.pool {
+  position: absolute;
+  top: 50%;
+  left: calc(50% + var(--x) * var(--tall) * 0.42);
+  width: calc(var(--tall) * 1.9);
+  height: calc(var(--tall) * 0.72);
+  translate: -50% -50%;
+  background: radial-gradient(closest-side, var(--light), transparent);
+  mix-blend-mode: screen;
+  opacity: calc(var(--power) * 0.6);
+}
+
+/* The product's own outline, laid down on the table and away from the lamp. */
+.shadow {
+  position: absolute;
+  left: 50%;
+  bottom: 50%;
+  height: var(--tall);
+  translate: -50% 0;
+  transform-origin: 50% 100%;
+  transform: skewX(var(--lean)) scaleY(var(--long));
+  filter: brightness(0) blur(7px);
+  opacity: calc(var(--power) * 0.8);
+}
+
+.product {
+  position: absolute;
+  bottom: 0;
+  height: var(--tall);
+  translate: -50% 0;
+}
+
+.phone {
+  width: max(2.75rem, calc(var(--tall) * 0.17));
+  aspect-ratio: 0.52;
+  transform: translate(-50%, 50%) rotate(var(--roll));
+  border-radius: calc(var(--tall) * 0.032);
+  background: var(--light);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--color-lamp) 65%, transparent),
+    0 0 calc(var(--tall) * 0.2) var(--light);
+}
+
+.owner {
+  bottom: calc(var(--y) * var(--tall) - var(--tall) * 0.29);
+  translate: -50% 50%;
+}
+
+/* The phone's whole screen is the lamp. */
+.glow {
+  background: radial-gradient(130% 80% at 50% 44%, var(--color-paper) 12%, var(--glow) 74%);
+}
