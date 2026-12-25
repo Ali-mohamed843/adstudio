@@ -6,7 +6,7 @@ import { ProjectHeading } from "@/features/projects/project-heading";
 import { projectIdSchema } from "@/features/projects/schemas";
 import { requireWorkspace } from "@/server/auth/session";
 import { getCreditBalance } from "@/server/credits/credits";
-import { listJobs } from "@/server/generation/jobs";
+import { listJobs } from "@/server/generation/versions";
 import { listPhotos } from "@/server/photos/photos";
 import { canArchive, getProject } from "@/server/projects/projects";
 

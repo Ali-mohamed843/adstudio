@@ -1,17 +1,21 @@
 import Image from "next/image";
+import Link from "next/link";
 import { AD_FORMATS } from "@/config/ads";
-import type { AdView, JobView } from "@/server/generation/jobs";
+import type { AdView, JobView } from "@/server/generation/versions";
 import type { ProductPhotoView } from "@/server/photos/photos";
 import { GenerateForm } from "./generate-form";
 import { RefreshWhilePending } from "./refresh-while-pending";
 
-function Ad({ ad, format, label }: { ad: AdView; format: JobView["format"]; label: string }) {
+type AdProps = { ad: AdView; projectId: string; format: JobView["format"]; label: string };
+
+function Ad({ ad, projectId, format, label }: AdProps) {
   const { width, height } = AD_FORMATS[format];
   return (
     <li className="overflow-hidden rounded-panel bg-paper" style={{ aspectRatio: `${width} / ${height}` }}>
       {ad.url ? (
-        // Cloudinary already resizes it.
-        <Image src={ad.url} alt={label} width={width} height={height} unoptimized className="size-full object-cover" />
+        <Link href={`/projects/${projectId}/ads/${ad.id}`} className="block size-full" aria-label={`Open ${label}`}>
+          <Image src={ad.url} alt="" width={width} height={height} unoptimized className="size-full object-cover" />
+        </Link>
       ) : ad.status === "PENDING" ? (
         <p className="flex size-full animate-pulse items-center justify-center bg-edge/50 text-sm text-ink-soft">Making this ad…</p>
       ) : (
@@ -49,7 +53,7 @@ export function AdSection({ projectId, photos, jobs, credits }: Props) {
           <h3 className="max-w-prose font-semibold break-words">{job.scene}</h3>
           <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {job.ads.map((ad, index) => (
-              <Ad key={ad.id} ad={ad} format={job.format} label={`Ad ${index + 1}: ${job.scene}`} />
+              <Ad key={ad.id} ad={ad} projectId={projectId} format={job.format} label={`Ad ${index + 1}: ${job.scene}`} />
             ))}
           </ul>
         </article>
