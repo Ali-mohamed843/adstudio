@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { PHOTO_ACCEPT, PHOTO_LIMITS, PHOTO_MESSAGES } from "@/config/uploads";
 import { cn } from "@/lib/cn";
 import { confirmPhotoAction, startPhotoUploadAction } from "./actions";
-import { sendFile } from "./send-file";
+import { sendFile, UploadRefusedError } from "./send-file";
 
 type State =
   | { step: "idle"; error?: string }
@@ -43,8 +43,12 @@ export function PhotoUpload({ projectId }: { projectId: string }) {
       if (!started.ok) return setState({ step: "idle", error: started.message });
       publicId = started.upload.publicId;
       await sendFile(started.upload, file, (percent) => setState({ step: "uploading", percent }));
-    } catch {
-      return setState({ step: "idle", error: "The upload stopped. Check your connection and choose the photo again." });
+    } catch (cause) {
+      const error =
+        cause instanceof UploadRefusedError
+          ? "The image storage refused this photo. Try another file. If that fails too, the storage account needs attention."
+          : "The upload stopped. Check your connection and choose the photo again.";
+      return setState({ step: "idle", error });
     }
     await confirm(publicId);
   }

@@ -1,5 +1,8 @@
 type Destination = { url: string; fields: Record<string, string> };
 
+/** The storage service answered and said no. Trying again will not help. */
+export class UploadRefusedError extends Error {}
+
 /** Uploads a file and reports progress. XMLHttpRequest, because fetch has no upload progress. */
 export function sendFile(to: Destination, file: File, onProgress: (percent: number) => void): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -16,7 +19,7 @@ export function sendFile(to: Destination, file: File, onProgress: (percent: numb
     request.onload = () =>
       request.status >= 200 && request.status < 300
         ? resolve()
-        : reject(new Error(`Upload failed with status ${request.status}`));
+        : reject(new UploadRefusedError(`Upload refused with status ${request.status}`));
     request.onerror = request.ontimeout = () => reject(new Error("Upload interrupted"));
     request.send(body);
   });
