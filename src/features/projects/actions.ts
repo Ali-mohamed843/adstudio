@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireWorkspace } from "@/server/auth/session";
+import { isWithinLimit, TOO_FAST } from "@/server/limits/rate-limit";
 import { archiveProject, createProject, renameProject } from "@/server/projects/projects";
 import { createProjectSchema, projectIdSchema, renameProjectSchema } from "./schemas";
 
@@ -18,6 +19,7 @@ export async function createProjectAction(input: unknown): Promise<CreateProject
   const parsed = createProjectSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
+  if (!(await isWithinLimit(ctx, "project"))) return { ok: false, message: TOO_FAST };
   const { id } = await createProject(ctx, parsed.data);
   return { ok: true, projectId: id };
 }

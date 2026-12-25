@@ -29,6 +29,8 @@ export type ProductPhotoView = {
 export type PhotoResult<T = object> = ({ ok: true } & T) | { ok: false; message: string };
 
 const PROJECT_GONE = "This project no longer exists.";
+const UPLOAD_EXPIRED = "This upload has expired. Choose the photo again.";
+const ABANDONED_AFTER_MS = 24 * 60 * 60_000; // Cloudinary refuses the signature after an hour.
 const PREVIEW_WIDTH = 800;
 
 function folder(ctx: WorkspaceContext, projectId: string) {
@@ -60,7 +62,9 @@ export async function startPhotoUpload(
   const count = await getDb().productPhoto.count({ where: { projectId, workspaceId: ctx.workspaceId } });
   if (count >= PHOTO_LIMITS.perProject) return { ok: false, message: PHOTO_MESSAGES.limit };
 
-  return { ok: true, upload: signUpload(folder(ctx, projectId) + randomUUID(), PHOTO_FORMATS) };
+  const publicId = folder(ctx, projectId) + randomUUID();
+  await getDb().pendingUpload.create({ data: { publicId } });
+  return { ok: true, upload: signUpload(publicId, PHOTO_FORMATS) };
 }
 
 function findProblem(image: StoredImage): string | null {
@@ -107,6 +111,8 @@ export async function confirmPhoto(
     if ((await tx.productPhoto.count({ where: { projectId } })) >= PHOTO_LIMITS.perProject) {
       return PHOTO_MESSAGES.limit;
     }
+    // Taking the row settles who owns the file: this photo, or the cleanup of old uploads.
+    if ((await tx.pendingUpload.deleteMany({ where: { publicId } })).count === 0) return UPLOAD_EXPIRED;
 
     await tx.productPhoto.create({
       data: { ...image, publicId, projectId, workspaceId: ctx.workspaceId, uploadedByUserId: ctx.userId },
@@ -140,4 +146,23 @@ export async function removePhoto(ctx: WorkspaceContext, photoId: string): Promi
   await getDb().productPhoto.deleteMany({ where: { id: photo.id } });
   await deleteImage(photo.publicId);
   return true;
+}
+
+/** Deletes files that were uploaded and never confirmed, for example because the tab was closed. */
+export async function removeAbandonedUploads(now = new Date()): Promise<number> {
+  const db = getDb();
+  const old = await db.pendingUpload.findMany({
+    where: { createdAt: { lt: new Date(now.getTime() - ABANDONED_AFTER_MS) } },
+    orderBy: { createdAt: "asc" },
+    take: 100,
+  });
+  let removed = 0;
+  for (const upload of old) {
+    // Whoever deletes the row owns the file, so a confirm at this moment cannot lose its photo.
+    const { count } = await db.pendingUpload.deleteMany({ where: { publicId: upload.publicId } });
+    if (count === 0) continue;
+    if (await deleteImage(upload.publicId)) removed++;
+    else await db.pendingUpload.createMany({ data: [upload], skipDuplicates: true }); // Next run tries again.
+  }
+  return removed;
 }

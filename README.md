@@ -12,7 +12,10 @@ Next.js (App Router), Clerk, Prisma with PostgreSQL, Cloudinary, OpenAI.
 - Docker, for the integration tests and the optional local database
 - A Clerk application with Organizations enabled and membership required
 - A PostgreSQL database: Prisma Postgres, or the local `dev-db` from `docker compose up -d`
-- A Cloudinary account
+- A Cloudinary account, with an API key that may upload and delete
+- An OpenAI API key with prepaid balance, or `IMAGE_PROVIDER=fake` for free stand-in images
+
+Paid plans also need Clerk Billing for organizations, with monthly plans whose slugs are `pro` and `team`. Their credits are set in `src/config/plans.ts`.
 
 ## Run locally
 
@@ -31,6 +34,13 @@ npm run check     # lint, types and tests
 npm run build
 ```
 
+## Before going live
+
+- Send Clerk webhooks for `subscription.*`, `subscriptionItem.*` and `paymentAttempt.*` to `/api/webhooks/clerk`
+- Call `/api/cron/cleanup` once a day with `Authorization: Bearer <CRON_SECRET>`
+- Give the host at least 300 seconds per request: images are made after the response
+- Replace the drafts at `/privacy` and `/terms`
+
 ## Where code goes
 
 | Folder | Holds |
@@ -43,4 +53,4 @@ npm run build
 | `prisma` | Database schema and migrations |
 | `tests` | Unit and integration tests |
 
-Each outside service has one owner: `src/server/db` for the database, `src/server/storage` for Cloudinary and `src/server/config/env.ts` for environment variables. Lint fails when other code goes around them.
+Each outside service has one owner: `src/server/db` for the database, `src/server/storage` for Cloudinary, `src/server/generation` for OpenAI, `src/server/billing` for plans, `src/server/credits` for balances and `src/server/config/env.ts` for environment variables. Lint fails when other code goes around them.

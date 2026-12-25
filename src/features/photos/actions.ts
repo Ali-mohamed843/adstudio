@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { requireWorkspace } from "@/server/auth/session";
+import { isWithinLimit, TOO_FAST } from "@/server/limits/rate-limit";
 import { confirmPhoto, removePhoto, startPhotoUpload } from "@/server/photos/photos";
 
 const uuid = z.uuid();
@@ -12,7 +13,9 @@ const INVALID = { ok: false, message: "Reload the page and try again." } as cons
 export async function startPhotoUploadAction(projectId: unknown) {
   const ctx = await requireWorkspace();
   const parsed = uuid.safeParse(projectId);
-  return parsed.success ? startPhotoUpload(ctx, parsed.data) : INVALID;
+  if (!parsed.success) return INVALID;
+  if (!(await isWithinLimit(ctx, "upload"))) return { ok: false, message: TOO_FAST } as const;
+  return startPhotoUpload(ctx, parsed.data);
 }
 
 export async function confirmPhotoAction(input: unknown) {

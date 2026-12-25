@@ -113,13 +113,15 @@ export function loadPaddedImage(
 
 /**
  * Best effort. The caller's own work is already decided when this runs, so a failure
- * leaves an unused file behind and is logged instead of failing the request.
+ * leaves an unused file behind and is logged instead of failing the request. False means that.
  */
-export async function deleteImage(publicId: string): Promise<void> {
+export async function deleteImage(publicId: string): Promise<boolean> {
   try {
     await client().uploader.destroy(publicId, { type: TYPE, invalidate: true });
+    return true;
   } catch {
     console.error("storage.delete_failed", { publicId });
+    return false;
   }
 }
 
