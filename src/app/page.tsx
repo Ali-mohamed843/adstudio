@@ -52,6 +52,14 @@ export default function HomePage() {
           </ol>
         </section>
       </main>
+      <footer className="flex gap-6 border-t border-edge py-6 text-sm text-ink-soft">
+        <Link href="/privacy" className="underline underline-offset-2">
+          Privacy
+        </Link>
+        <Link href="/terms" className="underline underline-offset-2">
+          Terms
+        </Link>
+      </footer>
     </div>
   );
 }

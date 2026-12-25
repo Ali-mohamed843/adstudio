@@ -245,7 +245,7 @@ export async function runJob(jobId: string): Promise<void> {
 }
 
 /** Refunds images whose server stopped. Runs when a project is opened; a late result cannot undo it. */
-export async function failStuckJobs(workspaceId: string, now = new Date()): Promise<void> {
+export async function failStuckJobs(workspaceId?: string, now = new Date()): Promise<void> {
   const stuck = await getDb().generationJob.findMany({
     where: { workspaceId, status: { not: "DONE" }, createdAt: { lt: new Date(now.getTime() - STUCK_AFTER_MS) } },
     select: { id: true, versions: { where: { status: "PENDING" }, select: { id: true, workspaceId: true } } },

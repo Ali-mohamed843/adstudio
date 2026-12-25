@@ -20,6 +20,10 @@ const clerkWebhookSchema = z.object({
   CLERK_WEBHOOK_SIGNING_SECRET: z.string().min(1),
 });
 
+const cronSchema = z.object({
+  CRON_SECRET: z.string().min(16),
+});
+
 const imagesSchema = z.discriminatedUnion("IMAGE_PROVIDER", [
   z.object({ IMAGE_PROVIDER: z.literal("openai"), OPENAI_API_KEY: z.string().min(1) }),
   // Costs nothing and returns the product photo itself. For interface work and tests.
@@ -40,6 +44,7 @@ export const env = {
   database: () => read("Database", databaseSchema),
   cloudinary: () => read("Cloudinary", cloudinarySchema),
   clerkWebhook: () => read("Clerk webhooks", clerkWebhookSchema),
+  cron: () => read("Scheduled cleanup", cronSchema),
   images: () =>
     read("Image generation", imagesSchema, { ...process.env, IMAGE_PROVIDER: process.env.IMAGE_PROVIDER || "openai" }),
 };

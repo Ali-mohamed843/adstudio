@@ -1,7 +1,18 @@
 import type { NextConfig } from "next";
 
+const securityHeaders = [
+  // No other site may show this app in a frame and trick people into clicking in it.
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  // Project and ad ids stay out of the links that other sites see.
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000" },
+];
+
 const nextConfig: NextConfig = {
-  /* config options here */
+  headers: async () => [{ source: "/(.*)", headers: securityHeaders }],
+  poweredByHeader: false,
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

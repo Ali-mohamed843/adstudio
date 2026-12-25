@@ -222,3 +222,19 @@ model AdHeadline {
 
   version AdVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
 }
+
+/// An upload address that was issued and not confirmed yet. Cleanup deletes the file behind
+/// rows older than a day, so it only ever touches files this database knows about.
+model PendingUpload {
+  publicId  String   @id
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt])
+}
+
+/// One row per person and action, reused for every window.
+model RateLimit {
+  key         String   @id
+  windowStart DateTime @db.Timestamptz(3)
+  count       Int
+}
