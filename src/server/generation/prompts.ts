@@ -17,9 +17,9 @@ export function editPrompt(instruction: string, hasProductPhoto: boolean): strin
 
 export function extendPrompt(): string {
   return [
-    "Extend the first image, which is an advertising photograph, to fill the new canvas shape.",
-    "Continue the same scene, light and perspective into the new space. Keep the existing picture, the product and its place in the scene unchanged, and do not repeat the product.",
-    KEEP_PRODUCT,
+    "This advertising photograph sits on a larger canvas. The empty, transparent areas around it are not part of the photograph.",
+    "Fill those areas by continuing the same scene: the same surfaces, background, light, shadows and perspective, so the result is one seamless photograph that reaches every edge. Leave no blank areas, borders, frames or visible seams.",
+    "Keep the existing photograph as it is, at the same size and place. Do not repeat the product.",
     NO_TEXT,
   ].join("\n\n");
 }

@@ -6,7 +6,7 @@ import type { WorkspaceContext } from "@/server/auth/session";
 import { getCreditBalance, lockBalance, refundImage, reserveCredits } from "@/server/credits/credits";
 import { getDb } from "@/server/db/client";
 import { getProject } from "@/server/projects/projects";
-import { deleteImage, loadImage, saveImage } from "@/server/storage/images";
+import { deleteImage, loadImage, loadPaddedImage, saveImage } from "@/server/storage/images";
 import { getImageProvider, ImageError, type ImageProvider, type ImageRequest } from "./image-provider";
 import { editPrompt, extendPrompt, scenePrompt } from "./prompts";
 
@@ -195,10 +195,15 @@ async function prepare(job: JobInputs): Promise<ImageRequest> {
 
   const { publicId, version } = job.source ?? {};
   if (!publicId || !version) throw new Error("An edit needs a finished source image.");
+  const source = { publicId, version };
+  if (job.kind === "EXTEND") {
+    const images = [await loadPaddedImage(source, { width, height })];
+    return { model: "detail", prompt: extendPrompt(), images, fillTransparent: true, width, height };
+  }
+
   // The photo keeps the product accurate over many edits. Without it, editing still works.
-  const images = await Promise.all([loadImage({ publicId, version }), ...(job.photo ? [loadImage(job.photo)] : [])]);
-  const prompt = job.kind === "EXTEND" ? extendPrompt() : editPrompt(job.prompt, images.length > 1);
-  return { model: "detail", prompt, images, width, height };
+  const images = await Promise.all([loadImage(source), ...(job.photo ? [loadImage(job.photo)] : [])]);
+  return { model: "detail", prompt: editPrompt(job.prompt, images.length > 1), images, width, height };
 }
 
 /** Runs after the response. Calling it twice is harmless: only one call can claim the job. */

@@ -85,18 +85,30 @@ export function saveImage(publicId: string, data: Buffer): Promise<StoredImage> 
   });
 }
 
-/** The picture as PNG, at most 2048 px wide or high: enough detail for a model, and a bounded size. */
-export async function loadImage(image: { publicId: string; version: string }): Promise<Buffer> {
+async function fetchPng(image: { publicId: string; version: string }, transformation: object): Promise<Buffer> {
   const url = client().url(image.publicId, {
     type: TYPE,
     sign_url: true,
     version: image.version,
     format: "png",
-    transformation: [{ width: 2048, height: 2048, crop: "limit" }],
+    transformation: [transformation],
   });
   const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
   if (!response.ok) throw new Error(`Cloudinary could not send the image (status ${response.status}).`);
   return Buffer.from(await response.arrayBuffer());
+}
+
+/** The picture as PNG, at most 2048 px wide or high: enough detail for a model, and a bounded size. */
+export function loadImage(image: { publicId: string; version: string }): Promise<Buffer> {
+  return fetchPng(image, { width: 2048, height: 2048, crop: "limit" });
+}
+
+/** The whole picture centred on a canvas of exactly this size. The space around it is transparent. */
+export function loadPaddedImage(
+  image: { publicId: string; version: string },
+  size: { width: number; height: number },
+): Promise<Buffer> {
+  return fetchPng(image, { ...size, crop: "pad", background: "transparent" });
 }
 
 /**

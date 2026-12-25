@@ -12,6 +12,8 @@ export type ImageRequest = {
   prompt: string;
   /** PNG files. The first one is the image to work from. */
   images: Buffer[];
+  /** Change only the transparent areas of the first image, which already has the final size. */
+  fillTransparent?: boolean;
   width: number;
   height: number;
 };
@@ -39,12 +41,17 @@ function openAiProvider(apiKey: string): ImageProvider {
   // No automatic retries: a request that timed out may already have been billed.
   const client = new OpenAI({ apiKey, maxRetries: 0, timeout: PROVIDER_TIMEOUT_MS });
 
-  return async ({ model, prompt, images, width, height }) => {
+  return async ({ model, prompt, images, fillTransparent, width, height }) => {
     try {
+      const files = await Promise.all(
+        images.map((data, i) => toFile(data, `image-${i}.png`, { type: "image/png" })),
+      );
       const result = await client.images.edit({
         model: MODELS[model],
         prompt,
-        image: await Promise.all(images.map((data, i) => toFile(data, `image-${i}.png`, { type: "image/png" }))),
+        image: files,
+        // The mask marks what to edit by its transparent areas, so the image is its own mask.
+        mask: fillTransparent ? files[0] : undefined,
         size: `${width}x${height}`,
         quality: "medium",
         output_format: "png",
