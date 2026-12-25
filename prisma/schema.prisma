@@ -10,6 +10,28 @@ datasource db {
 /// A team workspace. The id is the Clerk organization id, so there is no second
 /// identifier to keep in sync. Names, members and roles stay in Clerk.
 model Workspace {
-  id        String   @id
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  id        String    @id
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  projects  Project[]
+}
+
+/// One product campaign. Projects are archived, never deleted: later features hang
+/// paid work and credit history off them.
+model Project {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  workspaceId     String
+  /// Chosen by the browser once per "create" intent, so a repeated request finds the same row.
+  requestId       String    @db.Uuid
+  name            String    @db.VarChar(80)
+  createdByUserId String
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
+  archivedAt      DateTime? @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, requestId])
+  /// Lets child tables reference (id, workspaceId), so a row can never point across workspaces.
+  @@unique([id, workspaceId])
+  @@index([workspaceId, archivedAt, createdAt(sort: Desc), id(sort: Desc)])
 }
