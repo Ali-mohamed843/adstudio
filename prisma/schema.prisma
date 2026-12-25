@@ -73,8 +73,8 @@ model FreeCreditClaim {
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
 }
 
-/// One product campaign. Projects are archived, never deleted: later features hang
-/// paid work and credit history off them.
+/// One group chat about one product. People see the word "chat"; the code says project.
+/// Projects are archived, never deleted: paid work and credit history hang off them.
 model Project {
   id              String    @id @default(uuid(7)) @db.Uuid
   workspaceId     String
@@ -83,10 +83,15 @@ model Project {
   name            String    @db.VarChar(80)
   createdByUserId String
   createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  /// Moves on everything that happens in the chat. It orders the chat list, and open
+  /// screens compare it to learn that there is something new.
   updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
   archivedAt      DateTime? @db.Timestamptz(3)
 
   workspace Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  members   ProjectMember[]
+  invites   ProjectInvite[]
+  messages  ChatMessage[]
   photos    ProductPhoto[]
   jobs      GenerationJob[]
   versions  AdVersion[]
@@ -94,7 +99,68 @@ model Project {
   @@unique([workspaceId, requestId])
   /// Lets child tables reference (id, workspaceId), so a row can never point across workspaces.
   @@unique([id, workspaceId])
-  @@index([workspaceId, archivedAt, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([workspaceId, archivedAt, updatedAt(sort: Desc), id(sort: Desc)])
+}
+
+/// Who is in a chat. Only these people, and admins of the workspace, can open it.
+model ProjectMember {
+  projectId     String   @db.Uuid
+  workspaceId   String
+  userId        String
+  addedByUserId String
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  project Project @relation(fields: [projectId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+
+  /// Also stops the same person from being added twice.
+  @@id([projectId, userId])
+  @@index([workspaceId, userId])
+}
+
+/// Someone invited to the team from inside a chat. When that person first opens the app, a
+/// verified email that matches turns the row into a ProjectMember, and the row is deleted.
+model ProjectInvite {
+  projectId       String   @db.Uuid
+  workspaceId     String
+  /// Lower case.
+  email           String   @db.VarChar(254)
+  invitedByUserId String
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+
+  project Project @relation(fields: [projectId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+
+  @@id([projectId, email])
+  @@index([workspaceId, email])
+}
+
+enum MessageKind {
+  /// Something a person wrote.
+  TEXT
+  /// userId added subjectUserId to the chat.
+  ADDED
+  /// userId removed subjectUserId, or left when both are the same person.
+  REMOVED
+}
+
+/// What people say in a chat. Requests for photos are GenerationJob rows, and the screen
+/// shows both in one conversation. Ids are UUIDv7, so sorting by id sorts by time.
+model ChatMessage {
+  id            String      @id @default(uuid(7)) @db.Uuid
+  projectId     String      @db.Uuid
+  workspaceId   String
+  /// Chosen by the browser once per message. Null for ADDED and REMOVED.
+  requestId     String?     @db.Uuid
+  kind          MessageKind @default(TEXT)
+  userId        String
+  subjectUserId String?
+  body          String      @default("") @db.VarChar(1000)
+  createdAt     DateTime    @default(now()) @db.Timestamptz(3)
+
+  project Project @relation(fields: [projectId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+
+  /// A message that is sent again after a lost answer is stored once.
+  @@unique([workspaceId, requestId])
+  @@index([projectId, id(sort: Desc)])
 }
 
 /// A product photo whose file was checked in Cloudinary before this row was written.

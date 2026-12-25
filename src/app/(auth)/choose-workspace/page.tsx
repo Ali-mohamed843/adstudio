@@ -8,8 +8,8 @@ export default function ChooseWorkspacePage() {
   return (
     <OrganizationList
       hidePersonal
-      afterSelectOrganizationUrl="/dashboard"
-      afterCreateOrganizationUrl="/dashboard"
+      afterSelectOrganizationUrl="/chats"
+      afterCreateOrganizationUrl="/chats"
     />
   );
 }

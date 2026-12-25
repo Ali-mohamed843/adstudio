@@ -127,7 +127,7 @@ export function ExportEditor({ projectId, projectName, credits, data }: Props) {
         const result = await extendAdAction(input);
         if (!result.ok) return setError(result.message);
         extendRequest.current = null;
-        router.push(`/projects/${projectId}/ads/${result.versionId}`);
+        router.push(`/chats/${projectId}`);
       } catch {
         setError("We couldn’t confirm the request. Press it again; you won’t be charged twice.");
       }

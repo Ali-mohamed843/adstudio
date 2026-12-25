@@ -6,8 +6,10 @@ import {
   archiveProject,
   createProject,
   getProject,
+  getPulse,
   listProjects,
   renameProject,
+  shortName,
 } from "@/server/projects/projects";
 import { ensureWorkspace } from "@/server/workspaces/workspaces";
 
@@ -46,25 +48,41 @@ describe("creating", () => {
 });
 
 describe("access", () => {
-  it("shares a project with teammates and hides it from other workspaces", async () => {
+  it("opens a chat for its members and admins, and hides it from everyone else", async () => {
     const { id } = await create(owner);
 
-    expect(await getProject(teammate, id)).toMatchObject({ id });
-    expect(await getProject(outsider, id)).toBeNull();
-    expect((await listProjects(outsider)).projects).toEqual([]);
-    expect(await renameProject(outsider, { projectId: id, name: "Taken" })).toBe(false);
-    expect(await archiveProject(outsider, id)).toBe(false);
+    expect(await getProject(owner, id)).toMatchObject({ id });
+    expect(await getProject({ ...teammate, isAdmin: true }, id)).toMatchObject({ id });
+    for (const stranger of [teammate, outsider]) {
+      expect(await getProject(stranger, id)).toBeNull();
+      expect((await listProjects(stranger)).projects).toEqual([]);
+      expect(await renameProject(stranger, { projectId: id, name: "Taken" })).toBe(false);
+      expect(await archiveProject(stranger, id)).toBe(false);
+      expect(await getPulse(stranger, id)).toBeNull();
+    }
     expect(await getProject(owner, id)).toMatchObject({ name: "Launch" });
   });
 
   it("lets only the creator or an admin archive", async () => {
     const [first, second] = await Promise.all([create(owner), create(owner)]);
+    await getDb().projectMember.create({
+      data: { projectId: first.id, workspaceId: owner.workspaceId, userId: teammate.userId, addedByUserId: owner.userId },
+    });
 
     expect(await archiveProject(teammate, first.id)).toBe(false);
     expect(await archiveProject(owner, first.id)).toBe(true);
     expect(await archiveProject({ ...teammate, isAdmin: true }, second.id)).toBe(true);
     expect(await getProject(owner, first.id)).toBeNull();
   });
+});
+
+it.each([
+  ["Turn it to dusk", "Turn it to dusk"],
+  ["  On wet\nsand  ", "On wet sand"],
+  ["On wet sand at sunrise, with small waves behind it and shells", "On wet sand at sunrise, with small…"],
+  ["x".repeat(60), `${"x".repeat(40)}…`],
+])("names a chat after its first words: %j", (words, name) => {
+  expect(shortName(words)).toBe(name);
 });
 
 it("pages through every project once, newest first", async () => {

@@ -1,6 +1,7 @@
 import "server-only";
 import type { WorkspaceContext } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
+import { openTo } from "@/server/projects/projects";
 
 /** Reads the ledger for people. Changing it belongs to credits.ts. */
 export const HISTORY_PAGE = 50;
@@ -30,17 +31,18 @@ export async function listCreditHistory(
   const shown = entries.slice(0, HISTORY_PAGE);
 
   const jobIds = shown.filter((entry) => entry.kind === "RESERVE").map((entry) => entry.key.slice("reserve:".length));
+  // The amounts belong to the whole team. The words belong to the people in that chat.
   const jobs = await db.generationJob.findMany({
-    where: { id: { in: jobIds }, workspaceId: ctx.workspaceId },
+    where: { id: { in: jobIds }, project: openTo(ctx) },
     select: { id: true, prompt: true },
   });
   const prompts = new Map(jobs.map((job) => [`reserve:${job.id}`, job.prompt]));
 
   const label = {
-    GRANT: () => "Credits added by the plan",
-    EXPIRE: () => "Unused credits ended",
+    GRANT: () => "Images added by the plan",
+    EXPIRE: () => "Unused images ended",
     RESERVE: (amount: number) => images(-amount),
-    REFUND: () => "Refund for an image that failed",
+    REFUND: () => "Given back for a photo that didn’t come out",
   };
   return {
     lines: shown.map(({ id, kind, key, amount, userId, createdAt }) => ({

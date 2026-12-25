@@ -2,13 +2,15 @@ import "server-only";
 import type { AdFormatId } from "@/config/ads";
 import type { WorkspaceContext } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
+import { openTo } from "@/server/projects/projects";
 import { imageUrl } from "@/server/storage/images";
 import { failStuckJobs } from "./jobs";
 
 /** Reads finished and unfinished ads for the screens. Writing them belongs to jobs.ts. */
-const PREVIEW_WIDTH = 1000;
+const SMALL_WIDTH = 640;
+const LARGE_WIDTH = 1200;
 const STUDIO_WIDTH = 1600;
-const JOBS_SHOWN = 30;
+const PHOTOS_SHOWN = 40;
 const HISTORY_SHOWN = 500;
 
 export type AdView = {
@@ -18,33 +20,87 @@ export type AdView = {
   url: string | null;
 };
 
-export type JobView = { id: string; scene: string; format: AdFormatId; createdAt: Date; ads: AdView[] };
-
 type Row = AdView & { publicId: string | null; version: string | null };
 
-const toView = ({ id, status, failure, publicId, version }: Omit<Row, "url">, width: number): AdView => ({
+export const toView = ({ id, status, failure, publicId, version }: Omit<Row, "url">, width: number): AdView => ({
   id,
   status,
   failure,
   url: publicId && version ? imageUrl({ publicId, version }, width) : null,
 });
 
-/** The first ads of a project, newest request first. Edits live in the studio. */
-export async function listJobs(ctx: WorkspaceContext, projectId: string): Promise<JobView[]> {
-  await failStuckJobs(ctx.workspaceId);
-  const jobs = await getDb().generationJob.findMany({
-    where: { projectId, workspaceId: ctx.workspaceId, kind: "GENERATE" },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    take: JOBS_SHOWN,
-    include: { versions: { orderBy: { index: "asc" } } },
+export type KeptPhoto = {
+  id: string;
+  projectId: string;
+  projectName: string;
+  /** Whoever asked for it. */
+  userId: string;
+  prompt: string;
+  format: AdFormatId;
+  createdAt: Date;
+  /** The photo this one was changed from. */
+  sourceId: string | null;
+  small: string;
+  large: string;
+};
+
+export type PhotoPage = { photos: KeptPhoto[]; total: number; next: string | null };
+
+/**
+ * Finished photos, newest first: of one chat, or of every chat this person can open.
+ * Nothing removes a finished photo, so this is everything the team has made.
+ */
+export async function listKeptPhotos(
+  ctx: WorkspaceContext,
+  filter: { projectId?: string; userId?: string; before?: string } = {},
+  take = PHOTOS_SHOWN,
+): Promise<PhotoPage> {
+  const db = getDb();
+  const where = {
+    status: "READY",
+    projectId: filter.projectId,
+    project: openTo(ctx),
+    ...(filter.userId && { job: { createdByUserId: filter.userId } }),
+  } as const;
+  const [rows, total] = await Promise.all([
+    db.adVersion.findMany({
+      where,
+      orderBy: { id: "desc" },
+      take: take + 1,
+      ...(filter.before && { cursor: { id: filter.before }, skip: 1 }),
+      include: { job: true, project: { select: { name: true } } },
+    }),
+    db.adVersion.count({ where }),
+  ]);
+  const photos = rows.slice(0, take).map(
+    ({ id, projectId, project, job, publicId, version, createdAt }): KeptPhoto => {
+      const image = { publicId: publicId!, version: version! }; // Set together with READY.
+      return {
+        id,
+        projectId,
+        projectName: project.name,
+        userId: job.createdByUserId,
+        prompt: job.prompt,
+        format: job.format,
+        createdAt,
+        sourceId: job.sourceId,
+        small: imageUrl(image, SMALL_WIDTH),
+        large: imageUrl(image, LARGE_WIDTH),
+      };
+    },
+  );
+  return { photos, total, next: rows.length > take ? photos[take - 1].id : null };
+}
+
+/** Everyone whose photos this person can see, for the filter above them. */
+export async function listPhotographers(ctx: WorkspaceContext, projectId?: string): Promise<string[]> {
+  const rows = await getDb().generationJob.findMany({
+    where: { projectId, project: openTo(ctx), versions: { some: { status: "READY" } } },
+    distinct: ["createdByUserId"],
+    select: { createdByUserId: true },
+    take: 100,
   });
-  return jobs.map((job) => ({
-    id: job.id,
-    scene: job.prompt,
-    format: job.format,
-    createdAt: job.createdAt,
-    ads: job.versions.map((version) => toView(version, PREVIEW_WIDTH)),
-  }));
+  return rows.map((row) => row.createdByUserId);
 }
 
 export type VersionView = AdView & {
@@ -65,14 +121,14 @@ export type Studio = {
   versions: VersionView[];
 };
 
-/** Everything the studio shows around one version, or null when it isn't in this workspace. */
+/** Everything the studio shows around one version, or null when this person can't open its chat. */
 export async function getStudio(
   ctx: WorkspaceContext,
   input: { projectId: string; versionId: string },
 ): Promise<Studio | null> {
   await failStuckJobs(ctx.workspaceId);
   const db = getDb();
-  const scope = { workspaceId: ctx.workspaceId, projectId: input.projectId, project: { archivedAt: null } };
+  const scope = { projectId: input.projectId, project: openTo(ctx) };
   const target = await db.adVersion.findFirst({
     where: { id: input.versionId, ...scope },
     select: { id: true, job: { select: { rootId: true } } },

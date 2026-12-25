@@ -5,7 +5,7 @@ import type { AdVersion, GenerationJob, ProductPhoto } from "@/generated/prisma/
 import type { WorkspaceContext } from "@/server/auth/session";
 import { getCreditBalance, lockBalance, refundImage, reserveCredits } from "@/server/credits/credits";
 import { getDb } from "@/server/db/client";
-import { getProject } from "@/server/projects/projects";
+import { getProject, openTo, touchProject } from "@/server/projects/projects";
 import { deleteImage, loadImage, loadPaddedImage, saveImage } from "@/server/storage/images";
 import { getImageProvider, ImageError, type ImageProvider, type ImageRequest } from "./image-provider";
 import { editPrompt, extendPrompt, scenePrompt } from "./prompts";
@@ -66,7 +66,7 @@ async function startJob(ctx: WorkspaceContext, input: NewJob): Promise<StartResu
     if (balance < amount) {
       return {
         ok: false,
-        message: `This needs ${amount} ${amount === 1 ? "credit" : "credits"} and the workspace has ${balance}.`,
+        message: `This needs ${amount} ${amount === 1 ? "image" : "images"} and the team has ${balance} left.`,
       };
     }
 
@@ -88,6 +88,7 @@ async function startJob(ctx: WorkspaceContext, input: NewJob): Promise<StartResu
     if (!(await reserveCredits(tx, { workspaceId, userId, jobId: created.id, amount }))) {
       throw new Error("The balance changed while it was locked.");
     }
+    await touchProject(tx, job.projectId, job.prompt);
     return { ok: true, jobId: created.id, versionId: created.versions[0].id };
   });
 }
@@ -98,7 +99,7 @@ export async function startGeneration(
   input: { requestId: string; projectId: string; photoId: string; scene: string; format: AdFormatId; count: number },
 ): Promise<StartResult> {
   const { scene, ...rest } = input;
-  if (!(await getProject(ctx, input.projectId))) return { ok: false, message: "This project no longer exists." };
+  if (!(await getProject(ctx, input.projectId))) return { ok: false, message: "This chat no longer exists, or you’re not in it." };
   const photo = await getDb().productPhoto.findFirst({
     where: { id: input.photoId, projectId: input.projectId, workspaceId: ctx.workspaceId },
     select: { id: true },
@@ -130,11 +131,11 @@ async function startFromVersion(
   input: { requestId: string; versionId: string; kind: "EDIT" | "EXTEND"; prompt: string; format?: AdFormatId },
 ): Promise<StartResult> {
   const source = await getDb().adVersion.findFirst({
-    where: { id: input.versionId, workspaceId: ctx.workspaceId, status: "READY", project: { archivedAt: null } },
+    where: { id: input.versionId, status: "READY", project: openTo(ctx) },
     include: { job: { select: { photoId: true, format: true, rootId: true } } },
   });
-  if (!source) return { ok: false, message: "This version isn’t ready to edit." };
-  if (input.format === source.job.format) return { ok: false, message: "The ad already has this format." };
+  if (!source) return { ok: false, message: "This photo isn’t ready to change." };
+  if (input.format === source.job.format) return { ok: false, message: "The photo already has this shape." };
   return startJob(ctx, {
     requestId: input.requestId,
     projectId: source.projectId,
@@ -244,7 +245,7 @@ export async function runJob(jobId: string): Promise<void> {
   await finishJobs([job.id]);
 }
 
-/** Refunds images whose server stopped. Runs when a project is opened; a late result cannot undo it. */
+/** Refunds images whose server stopped. Runs when a chat is opened; a late result cannot undo it. */
 export async function failStuckJobs(workspaceId?: string, now = new Date()): Promise<void> {
   const stuck = await getDb().generationJob.findMany({
     where: { workspaceId, status: { not: "DONE" }, createdAt: { lt: new Date(now.getTime() - STUCK_AFTER_MS) } },

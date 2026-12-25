@@ -15,5 +15,5 @@ export const PHOTO_MESSAGES = {
   type: "Choose a JPG, PNG or WebP image.",
   size: "Choose an image of 10 MB or less.",
   dimensions: `Choose an image between ${PHOTO_LIMITS.minSide} and ${PHOTO_LIMITS.maxSide} pixels on each side.`,
-  limit: `A project holds up to ${PHOTO_LIMITS.perProject} photos. Remove one to add another.`,
+  limit: `A chat holds up to ${PHOTO_LIMITS.perProject} photos. Remove one to add another.`,
 } as const;

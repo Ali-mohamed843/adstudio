@@ -25,7 +25,9 @@ const { getDb } = await import("@/server/db/client");
 const { getCreditBalance } = await import("@/server/credits/credits");
 const { ImageError } = await import("@/server/generation/image-provider");
 const { failStuckJobs, runJob, startEdit, startExtend, startGeneration } = await import("@/server/generation/jobs");
-const { getStudio, listJobs } = await import("@/server/generation/versions");
+const { getStudio, listKeptPhotos } = await import("@/server/generation/versions");
+const { getTimeline } = await import("@/server/chat/timeline");
+const { listCreditHistory } = await import("@/server/credits/history");
 const { getExport, saveHeadline } = await import("@/server/headlines/headlines");
 const { createProject } = await import("@/server/projects/projects");
 const { ensureWorkspace } = await import("@/server/workspaces/workspaces");
@@ -77,6 +79,14 @@ const request = (over = {}) => ({
   ...over,
 });
 
+/** The requests for new photos in a chat, newest first. */
+async function listJobs(ctx: WorkspaceContext, id: string) {
+  const { items } = await getTimeline(ctx, id, 100);
+  return items
+    .flatMap((item) => (item.type === "shoot" && item.kind === "GENERATE" ? [{ ads: item.shots }] : []))
+    .reverse();
+}
+
 async function start(over = {}, ctx = owner) {
   const result = await startGeneration(ctx, request(over));
   if (!result.ok) throw new Error(result.message);
@@ -116,6 +126,20 @@ it("refunds only the image that failed, with a message for the user", async () =
   expect(await balance()).toBe(7);
   const ads = (await listJobs(owner, projectId))[0].ads;
   expect(ads.find((ad) => ad.status === "FAILED")?.failure).toBe("Reword it.");
+});
+
+it("tries a failed photo again once, however many people press the button", async () => {
+  provider.mockRejectedValueOnce(new ImageError("Reword it."));
+  await runJob(await start({ count: 1 }));
+  const [failed] = (await listJobs(owner, projectId))[0].ads;
+  expect(failed.retried).toBe(false);
+
+  // The button sends the failed photo's own id as the request id.
+  await Promise.all(Array.from({ length: 5 }, async () => runJob(await start({ requestId: failed.id, count: 1 }))));
+  const [retry, first] = await listJobs(owner, projectId);
+  expect(first.ads[0].retried).toBe(true);
+  expect(retry.ads.map((ad) => ad.status)).toEqual(["READY"]);
+  expect(await balance()).toBe(9);
 });
 
 it("refunds everything when the photo cannot be loaded, without calling the paid service", async () => {
@@ -164,6 +188,29 @@ it("does not let another workspace use or see the project", async () => {
   expect(await listJobs(outsider, projectId)).toEqual([]);
 });
 
+it("keeps teammates outside the chat from using it or reading its words in the history", async () => {
+  await runJob(await start({ scene: "Secret launch", count: 1 }));
+  const [ad] = (await listJobs(owner, projectId))[0].ads;
+  const teammate = { ...owner, userId: `user_${randomUUID()}`, isAdmin: false };
+
+  expect(await startGeneration(teammate, request())).toMatchObject({ ok: false });
+  expect(await startEdit(teammate, { requestId: randomUUID(), versionId: ad.id, instruction: "warmer" })).toMatchObject({ ok: false });
+  expect((await listKeptPhotos(teammate)).total).toBe(0);
+  expect(await getExport(teammate, { projectId, versionId: ad.id })).toBeNull();
+  const { lines } = await listCreditHistory(teammate);
+  expect(lines.find((line) => line.amount === -1)).toMatchObject({ what: "1 image", detail: null });
+  expect(JSON.stringify(await listCreditHistory(owner))).toContain("Secret launch");
+});
+
+it("pages through kept photos once, and filters them by person", async () => {
+  await runJob(await start());
+  const first = await listKeptPhotos(owner, { projectId }, 3);
+  const second = await listKeptPhotos(owner, { projectId, before: first.next! }, 3);
+  expect([first.photos.length, second.photos.length, second.next]).toEqual([3, 1, null]);
+  expect(new Set([...first.photos, ...second.photos].map((photo) => photo.id)).size).toBe(4);
+  expect((await listKeptPhotos(owner, { userId: "user_someone" })).total).toBe(0);
+});
+
 async function firstAd() {
   await runJob(await start({ count: 1 }));
   return (await listJobs(owner, projectId))[0].ads[0].id;
@@ -187,7 +234,9 @@ it("keeps every version, and branches when someone goes back to the first", asyn
   const branch = await getStudio(owner, { projectId, versionId: v5 });
   expect(branch?.path.map((v) => v.id)).toEqual([v1, v5]);
   expect(branch?.versions.map((v) => v.id)).toEqual([v1, v2, v3, v4, v5]);
-  expect(await listJobs(owner, projectId)).toHaveLength(1); // Edits stay out of the project page.
+  const kept = await listKeptPhotos(owner, { projectId });
+  expect(kept.photos.map((photo) => photo.id)).toEqual([v5, v4, v3, v2, v1]);
+  expect(kept.total).toBe(5);
   expect(await balance()).toBe(5);
 });
 
