@@ -1,5 +1,6 @@
 import "server-only";
 import { AD_FORMATS, type AdFormatId } from "@/config/ads";
+import { lightSchema, type Light } from "@/config/lamp";
 import { CREDITS_PER_IMAGE } from "@/config/plans";
 import type { AdVersion, GenerationJob, ProductPhoto } from "@/generated/prisma/client";
 import type { WorkspaceContext } from "@/server/auth/session";
@@ -39,6 +40,7 @@ type NewJob = {
   sourceId?: string;
   rootId?: string;
   prompt: string;
+  light?: Light | null;
   format: AdFormatId;
   count: number;
 };
@@ -49,7 +51,7 @@ type NewJob = {
  */
 async function startJob(ctx: WorkspaceContext, input: NewJob): Promise<StartResult> {
   const { workspaceId, userId } = ctx;
-  const { count, ...job } = input;
+  const { count, light, ...job } = input;
   if (!providerOrNull()) return { ok: false, message: "Image generation isn’t set up yet." };
   await getCreditBalance(ctx); // Brings in this month's free credits first.
 
@@ -73,6 +75,7 @@ async function startJob(ctx: WorkspaceContext, input: NewJob): Promise<StartResu
     const created = await tx.generationJob.create({
       data: {
         ...job,
+        light: light ?? undefined,
         workspaceId,
         createdByUserId: userId,
         versions: {
@@ -96,7 +99,15 @@ async function startJob(ctx: WorkspaceContext, input: NewJob): Promise<StartResu
 /** New ads from a product photo. */
 export async function startGeneration(
   ctx: WorkspaceContext,
-  input: { requestId: string; projectId: string; photoId: string; scene: string; format: AdFormatId; count: number },
+  input: {
+    requestId: string;
+    projectId: string;
+    photoId: string;
+    scene: string;
+    light?: Light | null;
+    format: AdFormatId;
+    count: number;
+  },
 ): Promise<StartResult> {
   const { scene, ...rest } = input;
   if (!(await getProject(ctx, input.projectId))) return { ok: false, message: "This chat no longer exists, or you’re not in it." };
@@ -181,7 +192,7 @@ const finishJobs = (ids: string[]) =>
     data: { status: "DONE", finishedAt: new Date() },
   });
 
-type JobInputs = Pick<GenerationJob, "kind" | "prompt" | "format"> & {
+type JobInputs = Pick<GenerationJob, "kind" | "prompt" | "light" | "format"> & {
   photo: ProductPhoto | null;
   source: AdVersion | null;
 };
@@ -191,7 +202,8 @@ async function prepare(job: JobInputs): Promise<ImageRequest> {
   const { width, height } = AD_FORMATS[job.format];
   if (job.kind === "GENERATE") {
     if (!job.photo) throw new ImageError("The product photo was removed.");
-    return { model: "draft", prompt: scenePrompt(job.prompt), images: [await loadImage(job.photo)], width, height };
+    const prompt = scenePrompt(job.prompt, lightSchema.nullable().parse(job.light));
+    return { model: "draft", prompt, images: [await loadImage(job.photo)], width, height };
   }
 
   const { publicId, version } = job.source ?? {};

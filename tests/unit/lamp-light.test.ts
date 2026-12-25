@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { FIRST_LIGHT, LAMP_REACH, lightSchema } from "@/config/lamp";
-import { easeLight, lightName, placeLight } from "@/features/lamp/light";
+import { easeLight, placeLight } from "@/features/lamp/light";
 import { movedSince } from "@/features/lamp/motion";
+import { lightName } from "@/lib/light-name";
 
 describe("where the lamp is", () => {
   it("never leaves its reach, so the server never refuses it", () => {

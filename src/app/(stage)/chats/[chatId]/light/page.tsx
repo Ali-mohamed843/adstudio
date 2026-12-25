@@ -3,7 +3,11 @@ import { notFound } from "next/navigation";
 import { StudioScreen } from "@/features/lamp/studio-screen";
 import { projectIdSchema } from "@/features/projects/schemas";
 import { requireWorkspace } from "@/server/auth/session";
+import { getCreditBalance } from "@/server/credits/credits";
 import { getSubject } from "@/server/lamp/lamp";
+
+/** The shoot action makes its photo after responding. */
+export const maxDuration = 300;
 
 export const metadata: Metadata = { title: "Phone lamp" };
 
@@ -13,5 +17,6 @@ export default async function LightPage({ params }: PageProps<"/chats/[chatId]/l
   const chatId = projectIdSchema.safeParse((await params).chatId).data;
   const subject = chatId && (await getSubject(ctx, chatId));
   if (!subject) notFound();
-  return <StudioScreen chatId={chatId} subject={subject} />;
+  const { photoId, name, picture } = subject;
+  return <StudioScreen chatId={chatId} photoId={photoId} subject={{ name, picture }} credits={await getCreditBalance(ctx)} />;
 }

@@ -29,6 +29,12 @@ export const toView = ({ id, status, failure, publicId, version }: Omit<Row, "ur
   url: publicId && version ? imageUrl({ publicId, version }, width) : null,
 });
 
+/** One photo by its id, or null when this person can't open its chat. */
+export async function getAd(ctx: WorkspaceContext, versionId: string): Promise<AdView | null> {
+  const row = await getDb().adVersion.findFirst({ where: { id: versionId, project: openTo(ctx) } });
+  return row && toView(row, LARGE_WIDTH);
+}
+
 export type KeptPhoto = {
   id: string;
   projectId: string;

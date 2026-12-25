@@ -40,6 +40,8 @@ export type ProjectPreview = ProjectSummary & {
   updatedAt: Date;
   memberIds: string[];
   photoCount: number;
+  /** Whether there is a product photo to shoot with. */
+  hasProduct: boolean;
   /** The newest three photos. A chat without any shows its product photo. */
   pictures: string[];
   /** The newest thing anyone said or asked for. Null in a chat that has only just started. */
@@ -82,6 +84,7 @@ export async function listProjects(ctx: WorkspaceContext, cursor?: string): Prom
       ...project,
       memberIds: members.map((member) => member.userId),
       photoCount: _count.versions,
+      hasProduct: photos.length > 0,
       pictures: (versions.length > 0 ? versions : photos).flatMap(({ publicId, version }) =>
         publicId && version ? [imageUrl({ publicId, version }, PREVIEW_WIDTH)] : [],
       ),

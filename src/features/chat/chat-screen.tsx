@@ -88,19 +88,19 @@ export function ChatScreen(props: Props) {
           <Link
             href={`/chats/${projectId}?people=1`}
             aria-label="Add people"
-            className={buttonStyles("secondary", "size-11.5 px-0 lg:w-auto lg:px-4.5")}
+            className={buttonStyles("secondary", "size-11.5 px-0 xl:w-auto xl:px-4.5")}
           >
             <UserPlus className="size-5" aria-hidden />
-            <span className="hidden lg:inline">Add people</span>
+            <span className="hidden xl:inline">Add people</span>
           </Link>
           {LAMP_IS_OPEN && productPhotos.length > 0 && (
             <Link
               href={`/chats/${projectId}/light`}
               aria-label="Phone lamp"
-              className={buttonStyles("secondary", "size-11.5 px-0 lg:w-auto lg:px-4.5")}
+              className={buttonStyles("secondary", "size-11.5 px-0 sm:w-auto sm:px-4.5")}
             >
               <Lightbulb className="size-5" aria-hidden />
-              <span className="hidden lg:inline">Phone lamp</span>
+              <span className="hidden sm:inline">Phone lamp</span>
             </Link>
           )}
           <Button variant="secondary" aria-label="Chat settings" className="size-11.5 px-0" onClick={() => setSettings(true)}>

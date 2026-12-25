@@ -11,13 +11,6 @@ export function placeLight(light: Light, x: number, y: number): Light {
   };
 }
 
-/** The light in words, such as "Sunset light, low from the left". */
-export function lightName({ x, y, color }: Light): string {
-  const height = y > 0.85 ? "high " : y < 0.42 ? "low " : "";
-  const side = x < -0.25 ? "the left" : x > 0.25 ? "the right" : "the front";
-  return `${LAMP_COLORS[color].name}, ${height}from ${side}`;
-}
-
 /** Part of the way from one light to another, so a shaky hand gives a calm light. */
 export function easeLight(from: Light, to: Light, share: number): Light {
   const x = from.x + (to.x - from.x) * share;

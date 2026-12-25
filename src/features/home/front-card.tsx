@@ -1,8 +1,10 @@
+import { Lightbulb } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AvatarStack } from "@/components/ui/avatar";
 import { buttonStyles } from "@/components/ui/button";
 import { LocalTime } from "@/components/ui/local-time";
+import { LAMP_IS_OPEN } from "@/config/lamp";
 import { cn } from "@/lib/cn";
 import type { People } from "@/lib/people";
 import type { ProjectPreview } from "@/server/projects/projects";
@@ -22,9 +24,15 @@ export function FrontCard({ chat, people, total }: Props) {
       </Card>
     );
   }
-  const { id, name, photoCount, memberIds, last, updatedAt } = chat;
+  const { id, name, photoCount, hasProduct, memberIds, last, updatedAt } = chat;
   return (
-    <Card title={name} href={`/chats/${id}`} action="Open chat" total={total}>
+    <Card
+      title={name}
+      href={`/chats/${id}`}
+      action="Open chat"
+      lampHref={LAMP_IS_OPEN && hasProduct ? `/chats/${id}/light` : undefined}
+      total={total}
+    >
       {last && (
         <p className="line-clamp-1 lg:line-clamp-3">
           <b>{people[last.userId].name}:</b> {last.text}
@@ -40,9 +48,9 @@ export function FrontCard({ chat, people, total }: Props) {
   );
 }
 
-type CardProps = { title: string; href: string; action: string; total: number; children: ReactNode };
+type CardProps = { title: string; href: string; action: string; lampHref?: string; total: number; children: ReactNode };
 
-function Card({ title, href, action, total, children }: CardProps) {
+function Card({ title, href, action, lampHref, total, children }: CardProps) {
   // The heading face is very wide: a long word needs the smaller size to stay in one piece.
   const isLong = title.length > 24 || title.split(/\s+/).some((word) => word.length > 8);
   return (
@@ -63,6 +71,13 @@ function Card({ title, href, action, total, children }: CardProps) {
         <Link href={href} className={buttonStyles("primary", "min-h-14.5 px-7.5 text-lg max-lg:hidden")}>
           {action}
         </Link>
+        {/* The light is watched on a big screen, so a phone doesn't offer it. */}
+        {lampHref && (
+          <Link href={lampHref} className={buttonStyles("secondary", "min-h-14.5 px-6 text-lg max-lg:hidden")}>
+            <Lightbulb className="size-5" aria-hidden />
+            Phone lamp
+          </Link>
+        )}
         {total > FITS_ON_THE_TABLE && (
           <Link href="/chats/all" className={buttonStyles("secondary", "lg:min-h-14.5 lg:px-6 lg:text-lg")}>
             All chats
