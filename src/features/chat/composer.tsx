@@ -30,7 +30,7 @@ type Props = {
 
 export function Composer({ projectId, productPhotos, credits, changing, onStopChanging }: Props) {
   const [text, setText] = useState(() => getDraft(projectId));
-  const [count, setCount] = useState(MAX_VARIATIONS);
+  const [count, setCount] = useState(1);
   const [format, setFormat] = useState<AdFormatId>("SQUARE");
   const [chosen, setChosen] = useState<string>();
   const [error, setError] = useState<string>();
