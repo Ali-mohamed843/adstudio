@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, expect, it, vi } from "vitest";
+import { PLANS } from "@/config/plans";
 import type { WorkspaceContext } from "@/server/auth/session";
 
 /**
@@ -39,6 +40,7 @@ const { runJob, startGeneration } = await import("@/server/generation/jobs");
 const { createProject } = await import("@/server/projects/projects");
 const { ensureWorkspace } = await import("@/server/workspaces/workspaces");
 
+const FREE = PLANS.free.credits;
 const db = getDb();
 let ctx: WorkspaceContext;
 let projectId: string;
@@ -95,7 +97,7 @@ it("makes the photo after all when the first server stopped, without a second ch
   const [photo] = await photos();
   expect(photo.status).toBe("READY");
   expect(shelf.get(photo.publicId!)).toBe("second try");
-  expect(await getCreditBalance(ctx)).toBe(9);
+  expect(await getCreditBalance(ctx)).toBe(FREE - 1);
 });
 
 it("starts a photo whose server stopped before it even began", async () => {
@@ -153,7 +155,7 @@ it("keeps the finished photo when the first server wakes up later with its own",
   expect(photo.status).toBe("READY");
   expect([...shelf.values()]).toEqual(["second try"]); // The late file is gone, the shown one stays.
   expect(shelf.has(photo.publicId!)).toBe(true);
-  expect(await getCreditBalance(ctx)).toBe(9);
+  expect(await getCreditBalance(ctx)).toBe(FREE - 1);
 });
 
 it("gives the image back after the second server stopped too, once", async () => {
@@ -170,7 +172,7 @@ it("gives the image back after the second server stopped too, once", async () =>
   await Promise.all(Array.from({ length: 5 }, someoneWatches));
   expect(provider).toHaveBeenCalledTimes(2);
   expect((await photos())[0].status).toBe("FAILED");
-  expect(await getCreditBalance(ctx)).toBe(10);
+  expect(await getCreditBalance(ctx)).toBe(FREE);
 });
 
 it("gives the image back instead of surprising people with a photo from long ago", async () => {
@@ -179,5 +181,5 @@ it("gives the image back instead of surprising people with a photo from long ago
   await someoneWatches();
   expect(provider).not.toHaveBeenCalled();
   expect((await photos())[0].status).toBe("FAILED");
-  expect(await getCreditBalance(ctx)).toBe(10);
+  expect(await getCreditBalance(ctx)).toBe(FREE);
 });

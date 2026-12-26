@@ -75,7 +75,7 @@ async function startJob(ctx: WorkspaceContext, input: NewJob): Promise<StartResu
   const { workspaceId, userId } = ctx;
   const { count, light, ...job } = input;
   if (!providerOrNull()) return { ok: false, message: "Image generation isn’t set up yet." };
-  await getCreditBalance(ctx); // Brings in this month's free credits first.
+  await getCreditBalance(ctx); // Brings in the free credits first.
 
   const amount = count * CREDITS_PER_IMAGE;
   const select = { id: true, versions: { orderBy: { index: "asc" }, take: 1, select: { id: true } } } as const;

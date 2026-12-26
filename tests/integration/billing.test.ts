@@ -2,6 +2,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { ClerkAPIResponseError } from "@clerk/shared/error";
 import { NextRequest } from "next/server";
 import { afterAll, beforeEach, expect, it, vi } from "vitest";
+import { PLANS } from "@/config/plans";
 import type { WorkspaceContext } from "@/server/auth/session";
 import type { SubscriptionItem } from "@/server/billing/subscription";
 
@@ -17,6 +18,7 @@ const { getCreditBalance, reserveCredits } = await import("@/server/credits/cred
 const { getDb } = await import("@/server/db/client");
 const { ensureWorkspace } = await import("@/server/workspaces/workspaces");
 
+const FREE = PLANS.free.credits;
 const db = getDb();
 const DAY = 86_400_000;
 const start = Date.now() - 10 * DAY;
@@ -111,8 +113,8 @@ it("keeps a canceled plan until the paid period ends, then goes back to free", a
 
   await apply([canceled, item("free_org", start + 30 * DAY)], start + 31 * DAY);
   expect((await getPlan(ctx.workspaceId)).plan).toBe("free");
-  expect(await getCreditBalance(ctx)).toBe(10);
-  expect(await balance()).toBe(10);
+  expect(await getCreditBalance(ctx)).toBe(FREE);
+  expect(await balance()).toBe(FREE);
 });
 
 it("gives no credits for an unpaid renewal until it is paid", async () => {
@@ -134,7 +136,18 @@ it("ignores an older answer that arrives after a newer one", async () => {
   expect(await balance()).toBe(500);
 });
 
-it("gives a paid workspace no free monthly credits", async () => {
+it("does not give the free images a second time when a paid plan ends", async () => {
+  expect(await getCreditBalance(ctx)).toBe(FREE);
+  await spend(FREE);
+  await apply([item("pro")]);
+  const canceled = item("pro", start, { status: "canceled" });
+  await apply([canceled, item("free_org", start + 30 * DAY)], start + 31 * DAY);
+  expect((await getPlan(ctx.workspaceId)).plan).toBe("free");
+  expect(await getCreditBalance(ctx)).toBe(0);
+  expect(await balance()).toBe(0);
+});
+
+it("gives a paid workspace no free credits", async () => {
   await apply([item("team")]);
   await spend(500);
   expect(await getCreditBalance(ctx)).toBe(0);
@@ -149,17 +162,17 @@ it("keeps a paid plan when Clerk knows no subscription, and rejects unknown plan
 });
 
 it("keeps the free images when a first payment fails and the upgrade ends", async () => {
-  expect(await getCreditBalance(ctx)).toBe(10);
+  expect(await getCreditBalance(ctx)).toBe(FREE);
   await spend(3);
   const unpaid = item("pro", start, { status: "past_due" });
   await apply([unpaid]);
   expect(await getPlan(ctx.workspaceId)).toMatchObject({ plan: "free", planPastDue: true }); // Nothing was paid yet.
-  expect(await getCreditBalance(ctx)).toBe(7);
+  expect(await getCreditBalance(ctx)).toBe(FREE - 3);
 
   await apply([item("free_org")]);
   expect(await getPlan(ctx.workspaceId)).toMatchObject({ plan: "free", planPastDue: false });
-  expect(await getCreditBalance(ctx)).toBe(7);
-  expect(await balance()).toBe(7);
+  expect(await getCreditBalance(ctx)).toBe(FREE - 3);
+  expect(await balance()).toBe(FREE - 3);
 });
 
 it("gives a full paid month when the failed first payment succeeds after all", async () => {

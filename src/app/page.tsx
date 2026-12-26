@@ -43,7 +43,7 @@ export default function HomePage() {
               <Link href="/sign-up" className={buttonStyles("primary", cn(big, "pointer-events-auto"))}>
                 Start your first chat
               </Link>
-              <span>{PLANS.free.monthlyCredits} free images every month</span>
+              <span>{PLANS.free.credits} free images to start</span>
             </div>
           </div>
         </section>

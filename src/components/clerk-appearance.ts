@@ -92,7 +92,7 @@ export const clerkWords = {
   signUp: {
     start: {
       title: "Create your account",
-      subtitle: `You get ${PLANS.free.monthlyCredits} free images every month. No card needed.`,
+      subtitle: `You get ${PLANS.free.credits} free images to start. No card needed.`,
       actionText: "Have an account?",
     },
     emailCode: { title: "Check your email", subtitle: "Type the code we just sent you." },

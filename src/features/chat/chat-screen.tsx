@@ -30,8 +30,8 @@ type Props = {
   kept: { photos: KeptPhoto[]; total: number };
   productPhotos: ProductPhotoView[];
   credits: number;
-  /** When new images arrive, in words. */
-  renews: string;
+  /** The day new images arrive. Null on the free plan, where none do. */
+  renews: string | null;
 };
 
 export function ChatScreen(props: Props) {
@@ -185,12 +185,12 @@ export function ChatScreen(props: Props) {
   );
 }
 
-function NoImagesLeft({ renews }: { renews: string }) {
+function NoImagesLeft({ renews }: { renews: string | null }) {
   return (
     <div className="mb-3 flex animate-rise flex-wrap items-center gap-3.5 rounded-[1.375rem] bg-lime-light px-4.5 py-4 text-ink">
       <p className="flex-[1_1_15rem]">
         <span className="block text-lg font-semibold">No images left</span>
-        You can still talk, download and add headlines. New images arrive {renews}.
+        You can still talk, download and add headlines. {renews ? `New images arrive on ${renews}.` : "Choose a plan to shoot more photos."}
       </p>
       <Link href="/plan" className={buttonStyles("dark")}>
         See plans

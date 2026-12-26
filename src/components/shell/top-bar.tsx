@@ -9,7 +9,7 @@ import { AccountLink } from "./account-link";
 export async function TopBar() {
   const ctx = await requireWorkspace();
   const [credits, { plan }] = await Promise.all([getCreditBalance(ctx), getPlan(ctx.workspaceId)]);
-  const share = Math.min(1, credits / PLANS[plan].monthlyCredits);
+  const share = Math.min(1, credits / PLANS[plan].credits);
 
   return (
     <header className="absolute inset-x-0 top-0 z-30 flex items-center gap-2 px-4 pt-3.5 sm:px-8 lg:px-14 lg:pt-6">

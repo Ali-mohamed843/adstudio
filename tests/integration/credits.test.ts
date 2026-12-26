@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeEach, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
+import { PLANS } from "@/config/plans";
 import type { WorkspaceContext } from "@/server/auth/session";
 import { getCreditBalance, refundImage, reserveCredits, startPeriod } from "@/server/credits/credits";
 import { getDb } from "@/server/db/client";
 import { ensureWorkspace } from "@/server/workspaces/workspaces";
 
+const FREE = PLANS.free.credits;
 const db = getDb();
-const january = new Date("2027-01-15T12:00:00Z");
-const february = new Date("2027-02-01T00:00:00Z");
 let admin: WorkspaceContext;
 
 async function newWorkspace(userId: string, isAdmin = true): Promise<WorkspaceContext> {
@@ -32,31 +32,43 @@ async function balance(workspaceId = admin.workspaceId) {
 beforeEach(async () => {
   admin = await newWorkspace(`user_${randomUUID()}`);
 });
+afterEach(() => vi.useRealTimers());
 afterAll(() => db.$disconnect());
 
-it("grants the monthly credits once when 10 pages load together", async () => {
-  await Promise.all(Array.from({ length: 10 }, () => getCreditBalance(admin, january)));
-  expect(await balance()).toBe(10);
+it("grants the free credits once when 10 pages load together", async () => {
+  await Promise.all(Array.from({ length: 10 }, () => getCreditBalance(admin)));
+  expect(await balance()).toBe(FREE);
 });
 
-it("replaces unused credits in a new month instead of adding to them", async () => {
-  await getCreditBalance(admin, january);
+it("gives the free credits once, not again next month", async () => {
+  await getCreditBalance(admin);
   await reserve(3);
-  expect(await getCreditBalance(admin, february)).toBe(10);
-  expect(await balance()).toBe(10);
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 40 * 86_400_000 });
+  expect(await getCreditBalance(admin)).toBe(FREE - 3);
+  await reserve(FREE - 3);
+  expect(await getCreditBalance(admin)).toBe(0);
+  expect(await balance()).toBe(0);
+});
+
+it("gives nothing more to a workspace that got its free credits when they were monthly", async () => {
+  await db.$transaction((tx) =>
+    startPeriod(tx, { workspaceId: admin.workspaceId, period: "free:2026-12", credits: 10 }),
+  );
+  await reserve(10);
+  expect(await getCreditBalance(admin)).toBe(0);
 });
 
 it("funds one workspace per person, even when two are opened together", async () => {
   const second = await newWorkspace(admin.userId);
-  await Promise.all([getCreditBalance(admin, january), getCreditBalance(second, january)]);
-  expect((await balance()) + (await balance(second.workspaceId))).toBe(10);
+  await Promise.all([getCreditBalance(admin), getCreditBalance(second)]);
+  expect((await balance()) + (await balance(second.workspaceId))).toBe(FREE);
 });
 
 it("does not let a member use up their own free claim on someone else's workspace", async () => {
   const member = { ...admin, userId: `user_${randomUUID()}`, isAdmin: false };
-  expect(await getCreditBalance(member, january)).toBe(0);
-  expect(await getCreditBalance(admin, january)).toBe(10);
-  expect(await getCreditBalance(member, january)).toBe(10);
+  expect(await getCreditBalance(member)).toBe(0);
+  expect(await getCreditBalance(admin)).toBe(FREE);
+  expect(await getCreditBalance(member)).toBe(FREE);
 });
 
 it("lets exactly 5 of 10 parallel requests spend 5 credits", async () => {

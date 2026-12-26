@@ -44,7 +44,7 @@ export async function applyPlan(workspaceId: string, state: PlanState): Promise<
     const update = (data: Partial<typeof current>) => tx.workspace.update({ where: { id: workspaceId }, data });
 
     if (state.plan === "free") {
-      // Only a period that was paid for ends. Otherwise the credits are this month's free ones.
+      // Only a period that was paid for ends. Otherwise the credits are the free ones.
       if (current.planPeriodStart) {
         await endPeriod(tx, { workspaceId, period: `paid:${current.planPeriodStart.getTime()}` });
       }
@@ -60,12 +60,12 @@ export async function applyPlan(workspaceId: string, state: PlanState): Promise<
     if (current.planPeriodStart && state.periodStart < current.planPeriodStart) return;
 
     const period = `paid:${state.itemId}:${state.periodStart.getTime()}`;
-    const gained = PLANS[state.plan].monthlyCredits - PLANS[current.plan].monthlyCredits;
+    const gained = PLANS[state.plan].credits - PLANS[current.plan].credits;
     const midPeriod = current.planPeriodEnd !== null && current.planPeriodEnd > state.periodStart;
     if (current.plan !== "free" && midPeriod && gained > 0) {
       await addToPeriod(tx, { workspaceId, period, credits: gained });
     } else {
-      await startPeriod(tx, { workspaceId, period, credits: PLANS[state.plan].monthlyCredits });
+      await startPeriod(tx, { workspaceId, period, credits: PLANS[state.plan].credits });
     }
     await update({
       plan: state.plan,

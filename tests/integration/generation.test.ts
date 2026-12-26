@@ -22,7 +22,7 @@ vi.mock("@/server/generation/image-provider", async (original) => ({
 }));
 
 const { getDb } = await import("@/server/db/client");
-const { getCreditBalance } = await import("@/server/credits/credits");
+const { getCreditBalance, startPeriod } = await import("@/server/credits/credits");
 const { ImageError } = await import("@/server/generation/image-provider");
 const { failStuckJobs, runJob, startEdit, startExtend, startGeneration } = await import("@/server/generation/jobs");
 const { getStudio, listKeptPhotos } = await import("@/server/generation/versions");
@@ -65,7 +65,8 @@ beforeEach(async () => {
     },
   });
   photoId = photo.id;
-  await getCreditBalance(owner); // 10 free credits
+  // 10 credits in place of the free ones, so these tests don't depend on the free plan.
+  await db.$transaction((tx) => startPeriod(tx, { workspaceId: owner.workspaceId, period: "free", credits: 10 }));
 });
 afterAll(() => db.$disconnect());
 
