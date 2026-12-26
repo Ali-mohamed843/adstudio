@@ -71,7 +71,7 @@ export default async function ChatPage({ params, searchParams }: PageProps<"/cha
         kept={kept}
         productPhotos={productPhotos}
         credits={credits}
-        renews={planPeriodEnd ? `on ${date.format(planPeriodEnd)}` : "on the first day of next month"}
+        renews={planPeriodEnd && date.format(planPeriodEnd)}
       />
       {search.people && (
         <PeopleDialog projectId={project.id}>

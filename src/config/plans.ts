@@ -1,8 +1,11 @@
-/** What each plan includes. Prices live in the billing provider; these limits live here. */
+/**
+ * What each plan includes. Prices live in the billing provider; these limits live here.
+ * Paid credits arrive every month. The free ones arrive once.
+ */
 export const PLANS = {
-  free: { name: "Free", monthlyCredits: 5, seats: 3 },
-  pro: { name: "Pro", monthlyCredits: 150, seats: 3 },
-  team: { name: "Team", monthlyCredits: 500, seats: 10 },
+  free: { name: "Free", credits: 5, seats: 3 },
+  pro: { name: "Pro", credits: 150, seats: 3 },
+  team: { name: "Team", credits: 500, seats: 10 },
 } as const;
 
 export type PlanId = keyof typeof PLANS;

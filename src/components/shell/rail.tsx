@@ -33,25 +33,25 @@ export async function RailContent({ children }: { children: React.ReactNode }) {
         }))}
       />
       {children}
-      <ImagesLeft credits={credits} monthly={PLANS[plan].monthlyCredits} />
+      <ImagesLeft credits={credits} included={PLANS[plan].credits} />
     </>
   );
 }
 
-function ImagesLeft({ credits, monthly }: { credits: number; monthly: number }) {
+function ImagesLeft({ credits, included }: { credits: number; included: number }) {
   return (
     <Link href="/plan" className="mx-2 my-2 block shrink-0 text-sm">
       <span className="flex justify-between gap-2">
         <span className="font-semibold">
           {credits} {credits === 1 ? "image" : "images"} left
         </span>
-        {/* After an upgrade there can be more than one month's worth. */}
-        {credits <= monthly && <span>of {monthly}</span>}
+        {/* After an upgrade there can be more than the plan gives. */}
+        {credits <= included && <span>of {included}</span>}
       </span>
       <span aria-hidden className="mt-1.5 block h-2 overflow-hidden rounded-full bg-pine-light">
         <span
           className="block h-full rounded-full bg-lime transition-[width] duration-700"
-          style={{ width: `${Math.min(100, (credits / monthly) * 100)}%` }}
+          style={{ width: `${Math.min(100, (credits / included) * 100)}%` }}
         />
       </span>
     </Link>

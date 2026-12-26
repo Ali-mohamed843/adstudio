@@ -30,7 +30,7 @@ export default async function PlanPage() {
     <Page>
       <PageHeading
         title="Pick your pace"
-        note={`${credits} ${credits === 1 ? "image" : "images"} left until ${planPeriodEnd ? date.format(planPeriodEnd) : "the month ends"}`}
+        note={`${credits} ${credits === 1 ? "image" : "images"} left${planPeriodEnd ? ` until ${date.format(planPeriodEnd)}` : ""}`}
       >
         <Link href="/plan/history" className={buttonStyles("secondary")}>
           Where your images went
@@ -79,8 +79,8 @@ export default async function PlanPage() {
       </ul>
 
       <p className="mt-6 max-w-160">
-        One image is one new photo or one change. If a photo fails, the image comes back. Unused images end with the
-        month.
+        One image is one new photo or one change. If a photo fails, the image comes back. Free images come once. Images
+        from a paid plan arrive every month, and unused ones end with it.
       </p>
       {!ctx.isAdmin && <p className="mt-3 font-semibold">Ask a team admin to change the plan.</p>}
       {ctx.isAdmin && current !== "free" && (

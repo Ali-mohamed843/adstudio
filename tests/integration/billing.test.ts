@@ -18,7 +18,7 @@ const { getCreditBalance, reserveCredits } = await import("@/server/credits/cred
 const { getDb } = await import("@/server/db/client");
 const { ensureWorkspace } = await import("@/server/workspaces/workspaces");
 
-const FREE = PLANS.free.monthlyCredits;
+const FREE = PLANS.free.credits;
 const db = getDb();
 const DAY = 86_400_000;
 const start = Date.now() - 10 * DAY;
@@ -136,7 +136,18 @@ it("ignores an older answer that arrives after a newer one", async () => {
   expect(await balance()).toBe(500);
 });
 
-it("gives a paid workspace no free monthly credits", async () => {
+it("does not give the free images a second time when a paid plan ends", async () => {
+  expect(await getCreditBalance(ctx)).toBe(FREE);
+  await spend(FREE);
+  await apply([item("pro")]);
+  const canceled = item("pro", start, { status: "canceled" });
+  await apply([canceled, item("free_org", start + 30 * DAY)], start + 31 * DAY);
+  expect((await getPlan(ctx.workspaceId)).plan).toBe("free");
+  expect(await getCreditBalance(ctx)).toBe(0);
+  expect(await balance()).toBe(0);
+});
+
+it("gives a paid workspace no free credits", async () => {
   await apply([item("team")]);
   await spend(500);
   expect(await getCreditBalance(ctx)).toBe(0);

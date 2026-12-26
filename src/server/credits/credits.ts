@@ -96,7 +96,7 @@ export async function startPeriod(
   return record(tx, { workspaceId, kind: "GRANT", key, amount: credits });
 }
 
-/** Adds credits to the running period without ending unused ones, for an upgrade. Safe to repeat. */
+/** Adds credits without ending unused ones, for an upgrade or the free ones. Safe to repeat. */
 export function addToPeriod(
   tx: Tx,
   input: { workspaceId: string; period: string; credits: number },
@@ -122,17 +122,17 @@ export async function endPeriod(tx: Tx, input: { workspaceId: string; period: st
 }
 
 /**
- * Free credits arrive the first time someone uses the workspace in a calendar month (UTC),
- * so no scheduled job has to run on time. One person funds one workspace only.
+ * Free credits arrive once, the first time someone uses the workspace, so no scheduled job
+ * has to run on time. One person funds one workspace only.
  */
-async function grantFreeCredits(ctx: WorkspaceContext, now: Date): Promise<void> {
+async function grantFreeCredits(ctx: WorkspaceContext): Promise<void> {
   const db = getDb();
   const { workspaceId, userId } = ctx;
-  const period = `free:${now.toISOString().slice(0, 7)}`;
 
-  // The usual case ends here, without taking a lock.
-  const key = { workspaceId, key: `grant:${period}` };
-  if (await db.creditEntry.findUnique({ where: { workspaceId_key: key }, select: { id: true } })) return;
+  // The usual case ends here, without taking a lock. Free credits were monthly at first
+  // ("grant:free:2026-12"), and a workspace that got those has had its share.
+  const granted = { workspaceId, kind: "GRANT", key: { startsWith: "grant:free" } } as const;
+  if (await db.creditEntry.findFirst({ where: granted, select: { id: true } })) return;
 
   if (ctx.isAdmin) {
     // Either unique index can stop this row: the person has a workspace, or this one is funded.
@@ -144,7 +144,7 @@ async function grantFreeCredits(ctx: WorkspaceContext, now: Date): Promise<void>
     await lockBalance(tx, workspaceId);
     // Read again under the lock: a payment may have arrived since, and its credits must stay.
     const { plan } = await tx.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: { plan: true } });
-    if (plan === "free") await startPeriod(tx, { workspaceId, period, credits: PLANS.free.monthlyCredits });
+    if (plan === "free") await addToPeriod(tx, { workspaceId, period: "free", credits: PLANS.free.credits });
   });
 }
 
@@ -153,7 +153,7 @@ export async function getsFreeCredits(workspaceId: string): Promise<boolean> {
   return (await getDb().freeCreditClaim.count({ where: { workspaceId } })) > 0;
 }
 
-export async function getCreditBalance(ctx: WorkspaceContext, now = new Date()): Promise<number> {
+export async function getCreditBalance(ctx: WorkspaceContext): Promise<number> {
   const read = () =>
     getDb().workspace.findUniqueOrThrow({
       where: { id: ctx.workspaceId },
@@ -161,6 +161,6 @@ export async function getCreditBalance(ctx: WorkspaceContext, now = new Date()):
     });
   const workspace = await read();
   if (workspace.plan !== "free") return workspace.creditBalance;
-  await grantFreeCredits(ctx, now);
+  await grantFreeCredits(ctx);
   return (await read()).creditBalance;
 }

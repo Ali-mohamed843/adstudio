@@ -63,7 +63,7 @@ model CreditEntry {
   @@index([workspaceId, createdAt(sort: Desc)])
 }
 
-/// Which one workspace receives a person's free monthly credits. The primary key stops
+/// Which one workspace receives a person's free credits. The primary key stops
 /// someone from collecting them again by making more workspaces.
 model FreeCreditClaim {
   userId      String   @id

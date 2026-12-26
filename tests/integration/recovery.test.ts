@@ -40,7 +40,7 @@ const { runJob, startGeneration } = await import("@/server/generation/jobs");
 const { createProject } = await import("@/server/projects/projects");
 const { ensureWorkspace } = await import("@/server/workspaces/workspaces");
 
-const FREE = PLANS.free.monthlyCredits;
+const FREE = PLANS.free.credits;
 const db = getDb();
 let ctx: WorkspaceContext;
 let projectId: string;

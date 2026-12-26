@@ -65,9 +65,8 @@ beforeEach(async () => {
     },
   });
   photoId = photo.id;
-  // 10 credits in place of this month's free ones, so these tests don't depend on the free plan.
-  const period = `free:${new Date().toISOString().slice(0, 7)}`;
-  await db.$transaction((tx) => startPeriod(tx, { workspaceId: owner.workspaceId, period, credits: 10 }));
+  // 10 credits in place of the free ones, so these tests don't depend on the free plan.
+  await db.$transaction((tx) => startPeriod(tx, { workspaceId: owner.workspaceId, period: "free", credits: 10 }));
 });
 afterAll(() => db.$disconnect());
 
