@@ -1,7 +1,7 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { ClerkAPIResponseError } from "@clerk/shared/error";
 import { NextRequest } from "next/server";
-import { afterAll, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { PLANS } from "@/config/plans";
 import type { WorkspaceContext } from "@/server/auth/session";
 import type { SubscriptionItem } from "@/server/billing/subscription";
@@ -61,6 +61,7 @@ const paidEvent = () => ({
   data: { id: "sub_1", payer: { organization_id: ctx.workspaceId } },
 });
 
+afterEach(() => vi.unstubAllEnvs());
 beforeEach(async () => {
   vi.resetAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -151,6 +152,19 @@ it("gives a paid workspace no free credits", async () => {
   await apply([item("team")]);
   await spend(500);
   expect(await getCreditBalance(ctx)).toBe(0);
+});
+
+it.each([
+  { mode: "test", key: "sk_test_x", plan: "free", images: FREE },
+  { mode: "live", key: "sk_live_x", plan: "team", images: 500 },
+])("on the public site, a Team checkout in Clerk's $mode mode leads to $plan", async ({ key, plan, images }) => {
+  await getCreditBalance(ctx);
+  getSubscription.mockResolvedValue({ subscriptionItems: [item("team")] });
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("CLERK_SECRET_KEY", key);
+  await syncPlan(ctx.workspaceId);
+  expect((await getPlan(ctx.workspaceId)).plan).toBe(plan);
+  expect(await balance()).toBe(images);
 });
 
 it("keeps a paid plan when Clerk knows no subscription, and rejects unknown plans", async () => {

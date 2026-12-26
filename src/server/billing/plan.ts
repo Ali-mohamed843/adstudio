@@ -4,6 +4,7 @@ import { isClerkAPIResponseError } from "@clerk/nextjs/errors";
 import { PLANS } from "@/config/plans";
 import { addToPeriod, endPeriod, lockBalance, startPeriod } from "@/server/credits/credits";
 import { getDb } from "@/server/db/client";
+import { arePaidPlansOpen } from "./open";
 import { toPlanState, type PlanState } from "./subscription";
 
 /**
@@ -14,6 +15,8 @@ import { toPlanState, type PlanState } from "./subscription";
  * or out-of-order deliveries all lead to the same result.
  */
 export async function syncPlan(workspaceId: string): Promise<void> {
+  // Checked here and not only on the page: a checkout can also be started without our buttons.
+  if (!arePaidPlansOpen()) return;
   const clerk = await clerkClient();
   try {
     const subscription = await clerk.billing.getOrganizationBillingSubscription(workspaceId);

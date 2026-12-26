@@ -30,8 +30,8 @@ type Props = {
   kept: { photos: KeptPhoto[]; total: number };
   productPhotos: ProductPhotoView[];
   credits: number;
-  /** The day new images arrive. Null on the free plan, where none do. */
-  renews: string | null;
+  /** How to get new images, in a sentence. */
+  moreImages: string;
 };
 
 export function ChatScreen(props: Props) {
@@ -145,7 +145,7 @@ export function ChatScreen(props: Props) {
         )}
 
         <div className="px-3 pt-1 pb-3 sm:px-6 sm:pb-5">
-          {credits === 0 && <NoImagesLeft renews={props.renews} />}
+          {credits === 0 && <NoImagesLeft moreImages={props.moreImages} />}
           <Composer
             projectId={projectId}
             productPhotos={productPhotos}
@@ -185,12 +185,12 @@ export function ChatScreen(props: Props) {
   );
 }
 
-function NoImagesLeft({ renews }: { renews: string | null }) {
+function NoImagesLeft({ moreImages }: { moreImages: string }) {
   return (
     <div className="mb-3 flex animate-rise flex-wrap items-center gap-3.5 rounded-[1.375rem] bg-lime-light px-4.5 py-4 text-ink">
       <p className="flex-[1_1_15rem]">
         <span className="block text-lg font-semibold">No images left</span>
-        You can still talk, download and add headlines. {renews ? `New images arrive on ${renews}.` : "Choose a plan to shoot more photos."}
+        You can still talk, download and add headlines. {moreImages}
       </p>
       <Link href="/plan" className={buttonStyles("dark")}>
         See plans
