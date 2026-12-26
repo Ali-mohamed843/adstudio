@@ -18,7 +18,7 @@ import { listKeptPhotos } from "@/server/generation/versions";
 import { listPhotos } from "@/server/photos/photos";
 import { canManage, getProject, getPulse, type ProjectSummary } from "@/server/projects/projects";
 
-/** Server actions on this page make images after responding. Jobs older than this are refunded. */
+/** Server actions on this page make images after responding. A job that outlives this is taken over once. */
 export const maxDuration = 300;
 
 export const metadata: Metadata = { title: "Chat" };
@@ -36,7 +36,7 @@ export default async function ChatPage({ params, searchParams }: PageProps<"/cha
   const shown = Math.min(TIMELINE_MAX, Math.max(TIMELINE_STEP, Math.floor(wanted)));
 
   // The pulse first: whatever changes while the rest is read makes the next answer differ.
-  const pulse = await getPulse(ctx, project.id);
+  const [pulse, othersPulse] = await Promise.all([getPulse(ctx, project.id), getPulse(ctx)]);
   const [timeline, kept, productPhotos, memberIds, { planPeriodEnd }] = await Promise.all([
     getTimeline(ctx, project.id, shown),
     listKeptPhotos(ctx, { projectId: project.id }),
@@ -57,7 +57,7 @@ export default async function ChatPage({ params, searchParams }: PageProps<"/cha
 
   return (
     <>
-      <LiveUpdates pulse={pulse} projectId={project.id} />
+      <LiveUpdates pulse={pulse} projectId={project.id} othersPulse={othersPulse} />
       <ChatScreen
         key={project.id}
         projectId={project.id}

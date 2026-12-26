@@ -21,9 +21,10 @@ type Entry = {
   userId?: string;
 };
 
+/** NO KEY: adding a row that points to this workspace, such as a new chat, doesn't have to wait. */
 export async function lockBalance(tx: Tx, workspaceId: string): Promise<number> {
   const [row] = await tx.$queryRaw<{ creditBalance: number }[]>`
-    SELECT "creditBalance" FROM "Workspace" WHERE "id" = ${workspaceId} FOR UPDATE`;
+    SELECT "creditBalance" FROM "Workspace" WHERE "id" = ${workspaceId} FOR NO KEY UPDATE`;
   if (!row) throw new Error("The workspace does not exist.");
   return row.creditBalance;
 }

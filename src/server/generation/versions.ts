@@ -63,6 +63,7 @@ export async function listKeptPhotos(
 ): Promise<PhotoPage> {
   const db = getDb();
   const where = {
+    workspaceId: ctx.workspaceId, // Also on the chat, but here it lets the index skip other teams.
     status: "READY",
     projectId: filter.projectId,
     project: openTo(ctx),
@@ -100,10 +101,11 @@ export async function listKeptPhotos(
 
 /** Everyone whose photos this person can see, for the filter above them. */
 export async function listPhotographers(ctx: WorkspaceContext, projectId?: string): Promise<string[]> {
-  const rows = await getDb().generationJob.findMany({
+  // Grouped by the database. Prisma's `distinct` would load every request and compare them here.
+  const rows = await getDb().generationJob.groupBy({
+    by: ["createdByUserId"],
     where: { projectId, project: openTo(ctx), versions: { some: { status: "READY" } } },
-    distinct: ["createdByUserId"],
-    select: { createdByUserId: true },
+    orderBy: { createdByUserId: "asc" },
     take: 100,
   });
   return rows.map((row) => row.createdByUserId);

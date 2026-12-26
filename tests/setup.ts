@@ -10,3 +10,4 @@ if (!new URL(url).pathname.endsWith("_test")) {
 }
 
 process.env.DATABASE_URL = url;
+process.env.DIRECT_DATABASE_URL = url; // Migrations prefer this one, so it must not come from .env.local.

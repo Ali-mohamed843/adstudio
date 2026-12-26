@@ -34,8 +34,12 @@ npm run check     # lint, types and tests
 npm run build
 ```
 
+GitHub runs the same checks for every pull request and on `main` (`.github/workflows/checks.yml`). The integration tests use a real PostgreSQL, and the tests of outside services talk to a small local server through the real SDKs, so none of them needs a key.
+
 ## Before going live
 
+- Set `DATABASE_URL` to the pooled address and `DIRECT_DATABASE_URL` to the direct one, which migrations need
+- Set `APP_URL` to the public address. Links in invitation emails lead there
 - Send Clerk webhooks for `subscription.*`, `subscriptionItem.*` and `paymentAttempt.*` to `/api/webhooks/clerk`
 - On Vercel, `vercel.json` migrates the production database before each production build and runs the cleanup every day. Set `CRON_SECRET` there. On another host, run `npm run db:deploy` before a release and call `/api/cron/cleanup` once a day with `Authorization: Bearer <CRON_SECRET>`
 - Give the host at least 300 seconds per request: images are made after the response
@@ -53,4 +57,4 @@ npm run build
 | `prisma` | Database schema and migrations |
 | `tests` | Unit and integration tests |
 
-Each outside service has one owner: `src/server/db` for the database, `src/server/storage` for Cloudinary, `src/server/generation` for OpenAI, `src/server/billing` for plans, `src/server/credits` for balances and `src/server/config/env.ts` for environment variables. Lint fails when other code goes around them.
+Each outside service has one owner: `src/server/db` for the database, `src/server/storage` for Cloudinary, `src/server/generation` for OpenAI, `src/server/billing` for plans, `src/server/credits` for balances, `src/server/config/env.ts` for environment variables. Server actions go through `src/server/actions/run-action.ts`, which checks the session, the input and the rate limit. Lint fails when other code goes around them.

@@ -1,6 +1,9 @@
 import path from "node:path";
 import { defineConfig } from "vitest/config";
 
+/** These run the daily cleanup, which covers the old rows of every team, so also those of other tests. */
+const CLEANUP = ["cleanup", "hardening", "uploads"].map((name) => `tests/integration/${name}.test.ts`);
+
 export default defineConfig({
   resolve: {
     alias: {
@@ -12,7 +15,15 @@ export default defineConfig({
   test: {
     environment: "node",
     setupFiles: ["tests/setup.ts"],
-    include: ["tests/**/*.test.ts"],
-    passWithNoTests: true,
+    projects: [
+      {
+        extends: true,
+        test: { name: "main", include: ["tests/**/*.test.ts"], exclude: CLEANUP, sequence: { groupOrder: 0 } },
+      },
+      {
+        extends: true,
+        test: { name: "cleanup", include: CLEANUP, fileParallelism: false, sequence: { groupOrder: 1 } },
+      },
+    ],
   },
 });

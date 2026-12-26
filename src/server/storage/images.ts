@@ -1,5 +1,5 @@
 import "server-only";
-import { v2 as cloudinary } from "cloudinary";
+import { v2 as cloudinary, type UploadApiResponse } from "cloudinary";
 import { env } from "@/server/config/env";
 
 /**
@@ -7,6 +7,10 @@ import { env } from "@/server/config/env";
  * URL works only with a signature made here, because product photos are often unreleased.
  */
 const TYPE = "authenticated";
+
+/** Together about a minute, the time that jobs.ts leaves for saving. */
+const SAVE_ATTEMPTS = 3;
+const SAVE_TIMEOUT_MS = 20_000;
 
 function client() {
   const { CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET } = env.cloudinary();
@@ -50,39 +54,66 @@ export type StoredImage = {
   bytes: number;
 };
 
-/** What Cloudinary actually holds, or null when nothing was uploaded to this address. */
+const toStored = ({ version, format, width, height, bytes }: UploadApiResponse): StoredImage => ({
+  version: String(version),
+  format,
+  width,
+  height,
+  bytes,
+});
+
+/**
+ * What Cloudinary actually holds, or null when nothing was uploaded to this address. This is
+ * `explicit` without any change, from the Upload API. The Admin API can read a file too, but
+ * its few hundred calls an hour are shared by everyone who uses this app.
+ */
 export async function readImage(publicId: string): Promise<StoredImage | null> {
   try {
-    const image = await client().api.resource(publicId, { type: TYPE, resource_type: "image" });
-    return {
-      version: String(image.version),
-      format: image.format,
-      width: image.width,
-      height: image.height,
-      bytes: image.bytes,
-    };
+    return toStored(await client().uploader.explicit(publicId, { type: TYPE, resource_type: "image" }));
   } catch (cause) {
-    // The SDK rejects with a plain object rather than an Error.
-    const code = (cause as { error?: { http_code?: number } })?.error?.http_code;
+    // The SDK rejects with a plain object rather than an Error, nested when the network failed.
+    const { error, ...rest } = cause as { error?: { http_code?: number }; http_code?: number };
+    const code = error?.http_code ?? rest.http_code;
     if (code === 404) return null;
     throw new Error(`Cloudinary could not read the image (status ${code ?? "unknown"}).`);
   }
 }
 
-/** Stores an image this server made. */
-export function saveImage(publicId: string, data: Buffer): Promise<StoredImage> {
+class SaveError extends Error {
+  constructor(readonly status: number | undefined) {
+    super(`Cloudinary could not save the image (status ${status ?? "unknown"}).`);
+  }
+  /** Too many requests, a failure on their side or a lost connection. 499 is the SDK's timeout. */
+  get mayPass() {
+    const { status } = this;
+    return status === undefined || status === 420 || status === 429 || status === 499 || status >= 500;
+  }
+}
+
+function saveOnce(publicId: string, data: Buffer): Promise<StoredImage> {
   return new Promise((resolve, reject) => {
     client()
       .uploader.upload_stream(
-        { public_id: publicId, type: TYPE, resource_type: "image", overwrite: false, timeout: 60_000 },
-        (error, image) => {
-          if (!image) return reject(new Error(`Cloudinary could not save the image (status ${error?.http_code}).`));
-          const { version, format, width, height, bytes } = image;
-          resolve({ version: String(version), format, width, height, bytes });
-        },
+        { public_id: publicId, type: TYPE, resource_type: "image", overwrite: false, timeout: SAVE_TIMEOUT_MS },
+        (error, image) => (image ? resolve(toStored(image)) : reject(new SaveError(error?.http_code))),
       )
       .end(data);
   });
+}
+
+/**
+ * Stores an image this server made. By now it has been paid for, so a short failure of the
+ * storage must not lose it. Saving twice is harmless: the second one finds the first file.
+ */
+export async function saveImage(publicId: string, data: Buffer): Promise<StoredImage> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await saveOnce(publicId, data);
+    } catch (cause) {
+      if (attempt === SAVE_ATTEMPTS || !(cause instanceof SaveError && cause.mayPass)) throw cause;
+      await new Promise((resolve) => setTimeout(resolve, attempt * 500));
+    }
+  }
 }
 
 async function fetchPng(image: { publicId: string; version: string }, transformation: object): Promise<Buffer> {

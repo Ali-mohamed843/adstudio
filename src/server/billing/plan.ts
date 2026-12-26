@@ -44,14 +44,16 @@ export async function applyPlan(workspaceId: string, state: PlanState): Promise<
     const update = (data: Partial<typeof current>) => tx.workspace.update({ where: { id: workspaceId }, data });
 
     if (state.plan === "free") {
-      if (current.plan === "free") return;
-      const ended = current.planPeriodStart?.getTime() ?? "unpaid";
-      await endPeriod(tx, { workspaceId, period: `paid:${ended}` });
+      // Only a period that was paid for ends. Otherwise the credits are this month's free ones.
+      if (current.planPeriodStart) {
+        await endPeriod(tx, { workspaceId, period: `paid:${current.planPeriodStart.getTime()}` });
+      }
       await update({ plan: "free", planPeriodStart: null, planPeriodEnd: null, planPastDue: false });
       return;
     }
     if (state.pastDue) {
-      await update({ plan: state.plan, planPastDue: true });
+      // The plan stays what was last paid for. A new one starts when its payment arrives.
+      await update({ planPastDue: true });
       return;
     }
     // An answer that was read earlier but applied later must not undo a newer one.

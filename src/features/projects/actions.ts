@@ -1,13 +1,9 @@
 "use server";
 
-import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireWorkspace } from "@/server/auth/session";
-import { isWithinLimit, TOO_FAST } from "@/server/limits/rate-limit";
+import { runAction } from "@/server/actions/run-action";
 import { archiveProject, createProject, renameProject } from "@/server/projects/projects";
 import { createProjectSchema, projectIdSchema, renameProjectSchema } from "./schemas";
-
-// Server actions are public endpoints. Each one checks the session and parses its own input.
 
 export type CreateProjectResult = { ok: true; projectId: string } | { ok: false; message: string };
 export type ActionResult = { ok: true } | { ok: false; message: string };
@@ -15,30 +11,20 @@ export type ActionResult = { ok: true } | { ok: false; message: string };
 const NOT_FOUND = "This chat no longer exists, or you can’t change it.";
 
 export async function createProjectAction(input: unknown): Promise<CreateProjectResult> {
-  const ctx = await requireWorkspace();
-  const parsed = createProjectSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
-
-  if (!(await isWithinLimit(ctx, "project"))) return { ok: false, message: TOO_FAST };
-  const { id } = await createProject(ctx, parsed.data);
-  return { ok: true, projectId: id };
+  return runAction({ schema: createProjectSchema, limit: "project" }, input, async (ctx, data) => {
+    const { id } = await createProject(ctx, data);
+    return { ok: true, projectId: id } as const;
+  });
 }
 
 export async function renameProjectAction(input: unknown): Promise<ActionResult> {
-  const ctx = await requireWorkspace();
-  const parsed = renameProjectSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
-
-  if (!(await renameProject(ctx, parsed.data))) return { ok: false, message: NOT_FOUND };
-  refresh();
-  return { ok: true };
+  return runAction({ schema: renameProjectSchema, limit: "change" }, input, async (ctx, data) =>
+    (await renameProject(ctx, data)) ? { ok: true } : { ok: false, message: NOT_FOUND },
+  );
 }
 
 export async function archiveProjectAction(projectId: unknown): Promise<ActionResult> {
-  const ctx = await requireWorkspace();
-  const parsed = projectIdSchema.safeParse(projectId);
-  if (!parsed.success || !(await archiveProject(ctx, parsed.data))) {
-    return { ok: false, message: NOT_FOUND };
-  }
-  redirect("/chats");
+  return runAction({ schema: projectIdSchema, limit: "change" }, projectId, async (ctx, id) =>
+    (await archiveProject(ctx, id)) ? redirect("/chats") : { ok: false, message: NOT_FOUND },
+  );
 }

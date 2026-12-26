@@ -2,7 +2,7 @@ import "server-only";
 import { AD_FORMATS, type AdFormatId } from "@/config/ads";
 import { lightSchema, type Light } from "@/config/lamp";
 import { CREDITS_PER_IMAGE } from "@/config/plans";
-import type { AdVersion, GenerationJob, ProductPhoto } from "@/generated/prisma/client";
+import type { AdVersion, GenerationJob, JobStatus, ProductPhoto } from "@/generated/prisma/client";
 import type { WorkspaceContext } from "@/server/auth/session";
 import { getCreditBalance, lockBalance, refundImage, reserveCredits } from "@/server/credits/credits";
 import { getDb } from "@/server/db/client";
@@ -15,13 +15,35 @@ import { editPrompt, extendPrompt, scenePrompt } from "./prompts";
  * Owns the life of a paid request:
  *   start…         take the credits and write the job, in one transaction
  *   runJob         claims the job and makes its images, after the response was sent
- *   failStuckJobs  refunds what a stopped server left behind
- * Each image is settled once, by a conditional update on its PENDING state.
+ *   recoverJobs    starts what a stopped server left behind once more
+ *   failStuckJobs  refunds what can't be started again
+ *
+ * The server that works on a job holds a lease and keeps extending it. A lease that ran out
+ * means that server is gone. Each image is settled once, by a conditional update on its
+ * PENDING state, so two servers can never both finish or refund it.
  */
 export type StartResult = { ok: true; jobId: string; versionId: string } | { ok: false; message: string };
 
-/** Longer than the slowest possible job: 30 s load, 200 s generate, 60 s save. */
-const STUCK_AFTER_MS = 330_000;
+/** Several missed extensions, so a short database problem doesn't look like a stopped server. */
+const LEASE_MS = 60_000;
+const EXTEND_EVERY_MS = 15_000;
+/** The service may already have been paid for a lost image, so a job is taken over once. */
+const MAX_ATTEMPTS = 2;
+/** Longer than one attempt can take (300 s). Nobody waits for a photo much older than this. */
+const START_WITHIN_MS = 360_000;
+
+/** Lost jobs handled at the same time. Fewer than the connections one server has. */
+const RECOVER_AT_ONCE = 5;
+
+const lease = (now: number) => new Date(now + LEASE_MS);
+const lost = (now: number) => ({
+  status: { in: ["QUEUED", "RUNNING"] as JobStatus[] },
+  leaseUntil: { lt: new Date(now) },
+});
+const startable = (now: number) => ({
+  attempts: { lt: MAX_ATTEMPTS },
+  createdAt: { gt: new Date(now - START_WITHIN_MS) },
+});
 
 function providerOrNull(): ImageProvider | null {
   try {
@@ -76,6 +98,7 @@ async function startJob(ctx: WorkspaceContext, input: NewJob): Promise<StartResu
       data: {
         ...job,
         light: light ?? undefined,
+        leaseUntil: lease(Date.now()),
         workspaceId,
         createdByUserId: userId,
         versions: {
@@ -172,12 +195,15 @@ async function settleReady(slot: Slot, stored: { publicId: string; version: stri
   return count === 1;
 }
 
-/** Marks the image failed and returns its credit in one transaction, once. */
-async function settleFailed(slot: Slot, failure: string): Promise<void> {
+/**
+ * Marks the image failed and returns its credit in one transaction, once. A server that says
+ * which attempt it is only decides while no other server has taken the job over.
+ */
+async function settleFailed(slot: Slot, failure: string, attempt?: number): Promise<void> {
   await getDb().$transaction(async (tx) => {
     await lockBalance(tx, slot.workspaceId); // The workspace is always locked before images.
     const { count } = await tx.adVersion.updateMany({
-      where: { id: slot.id, status: "PENDING" },
+      where: { id: slot.id, status: "PENDING", ...(attempt && { job: { attempts: attempt } }) },
       data: { status: "FAILED", failure, settledAt: new Date() },
     });
     if (count === 1) {
@@ -186,9 +212,10 @@ async function settleFailed(slot: Slot, failure: string): Promise<void> {
   });
 }
 
-const finishJobs = (ids: string[]) =>
+/** Only once every image is settled: an earlier server may return while a later one still works. */
+const finishJob = (id: string) =>
   getDb().generationJob.updateMany({
-    where: { id: { in: ids }, status: { not: "DONE" } },
+    where: { id, status: { not: "DONE" }, versions: { none: { status: "PENDING" } } },
     data: { status: "DONE", finishedAt: new Date() },
   });
 
@@ -219,16 +246,44 @@ async function prepare(job: JobInputs): Promise<ImageRequest> {
   return { model: "detail", prompt: editPrompt(job.prompt, images.length > 1), images, width, height };
 }
 
+/** The number of this attempt, or null when the job is done, too old or in other hands. */
+async function claim(jobId: string): Promise<number | null> {
+  const now = Date.now();
+  const [job] = await getDb().generationJob.updateManyAndReturn({
+    where: { id: jobId, ...startable(now), OR: [{ status: "QUEUED" }, lost(now)] },
+    data: { status: "RUNNING", attempts: { increment: 1 }, leaseUntil: lease(now) },
+    select: { attempts: true },
+  });
+  return job?.attempts ?? null;
+}
+
+/** Tells other servers that this one is still working, until the returned function is called. */
+function holdLease(jobId: string, attempt: number): () => void {
+  const timer = setInterval(() => {
+    getDb()
+      .generationJob.updateMany({
+        where: { id: jobId, attempts: attempt, status: "RUNNING" },
+        data: { leaseUntil: lease(Date.now()) },
+      })
+      .catch((cause: Error) => console.error("generation.lease_failed", { jobId, reason: cause.message }));
+  }, EXTEND_EVERY_MS);
+  return () => clearInterval(timer);
+}
+
 /** Runs after the response. Calling it twice is harmless: only one call can claim the job. */
 export async function runJob(jobId: string): Promise<void> {
-  const db = getDb();
-  const claimed = await db.generationJob.updateMany({
-    where: { id: jobId, status: "QUEUED" },
-    data: { status: "RUNNING" },
-  });
-  if (claimed.count === 0) return;
+  const attempt = await claim(jobId);
+  if (attempt === null) return;
+  const release = holdLease(jobId, attempt);
+  try {
+    await makeImages(jobId, attempt);
+  } finally {
+    release();
+  }
+}
 
-  const job = await db.generationJob.findUniqueOrThrow({
+async function makeImages(jobId: string, attempt: number): Promise<void> {
+  const job = await getDb().generationJob.findUniqueOrThrow({
     where: { id: jobId },
     include: { photo: true, source: true, versions: { where: { status: "PENDING" } } },
   });
@@ -243,29 +298,67 @@ export async function runJob(jobId: string): Promise<void> {
       try {
         const { request, provider } = await prepared;
         const data = await provider(request);
-        const publicId = `adstudio/${job.workspaceId}/${job.projectId}/ads/${slot.id}`;
+        // Every attempt has its own address, so a late one can delete its file and no other.
+        const name = attempt === 1 ? slot.id : `${slot.id}-${attempt}`;
+        const publicId = `adstudio/${job.workspaceId}/${job.projectId}/ads/${name}`;
         const stored = await saveImage(publicId, data);
         if (!(await settleReady(slot, { ...stored, publicId }))) await deleteImage(publicId);
       } catch (cause) {
         if (!(cause instanceof ImageError)) {
           console.error("generation.image_failed", { imageId: slot.id, reason: (cause as Error).message });
         }
-        await settleFailed(slot, cause instanceof ImageError ? cause.message : "The image couldn’t be finished.");
+        await settleFailed(slot, cause instanceof ImageError ? cause.message : "The image couldn’t be finished.", attempt);
       }
     }),
   );
-  await finishJobs([job.id]);
+  await finishJob(job.id);
 }
 
-/** Refunds images whose server stopped. Runs when a chat is opened; a late result cannot undo it. */
-export async function failStuckJobs(workspaceId?: string, now = new Date()): Promise<void> {
-  const stuck = await getDb().generationJob.findMany({
-    where: { workspaceId, status: { not: "DONE" }, createdAt: { lt: new Date(now.getTime() - STUCK_AFTER_MS) } },
-    select: { id: true, versions: { where: { status: "PENDING" }, select: { id: true, workspaceId: true } } },
-    take: 20,
+/** Whether a server stopped in the middle of a photo of this workspace. One small read. */
+export async function hasLostJobs(workspaceId: string): Promise<boolean> {
+  const job = await getDb().generationJob.findFirst({
+    where: { workspaceId, ...lost(Date.now()) },
+    select: { id: true },
   });
-  for (const slot of stuck.flatMap((job) => job.versions)) {
-    await settleFailed(slot, "The image took too long.");
+  return job !== null;
+}
+
+/** Finishes what stopped servers left behind. Takes as long as making the photos does. */
+export async function recoverJobs(workspaceId: string): Promise<void> {
+  await failStuckJobs(workspaceId);
+  const now = Date.now();
+  const jobs = await getDb().generationJob.findMany({
+    where: { workspaceId, ...lost(now), ...startable(now) },
+    select: { id: true },
+    take: RECOVER_AT_ONCE,
+  });
+  await Promise.all(jobs.map((job) => runJob(job.id)));
+}
+
+/**
+ * Refunds the images of lost jobs that can't be started again. Goes on until none are left:
+ * after an outage there can be many. One that fails is logged and doesn't stop the others.
+ */
+export async function failStuckJobs(workspaceId?: string, now = new Date()): Promise<void> {
+  let last: string | undefined;
+  while (true) {
+    const jobs = await getDb().generationJob.findMany({
+      where: { workspaceId, ...lost(now.getTime()), NOT: startable(now.getTime()), id: { gt: last } },
+      orderBy: { id: "asc" },
+      take: RECOVER_AT_ONCE,
+      select: { id: true, versions: { where: { status: "PENDING" }, select: { id: true, workspaceId: true } } },
+    });
+    if (jobs.length === 0) return;
+    await Promise.all(
+      jobs.map(async ({ id, versions }) => {
+        try {
+          for (const slot of versions) await settleFailed(slot, "The image took too long.");
+          await finishJob(id);
+        } catch (cause) {
+          console.error("generation.refund_failed", { jobId: id, reason: (cause as Error).message });
+        }
+      }),
+    );
+    last = jobs.at(-1)!.id;
   }
-  if (stuck.length > 0) await finishJobs(stuck.map((job) => job.id));
 }
