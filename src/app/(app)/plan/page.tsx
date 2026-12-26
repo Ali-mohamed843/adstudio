@@ -7,6 +7,7 @@ import { CancelPlanButton, ChoosePlanButton } from "@/features/billing/plan-butt
 import { PlanCard } from "@/features/billing/plan-card";
 import { requireWorkspace } from "@/server/auth/session";
 import { getOffers } from "@/server/billing/offers";
+import { arePaidPlansOpen } from "@/server/billing/open";
 import { getPlan, trySyncPlan } from "@/server/billing/plan";
 import { getCreditBalance, getsFreeCredits } from "@/server/credits/credits";
 import { isWithinLimit } from "@/server/limits/rate-limit";
@@ -61,6 +62,8 @@ export default async function PlanPage() {
             <PlanCard key={plan} plan={plan} index={index} price={plan === "free" ? "$0" : (offer?.price ?? null)}>
               {plan === current ? (
                 <p className="mt-auto grid min-h-13 place-items-center rounded-full font-semibold outline-soft">Your plan</p>
+              ) : plan !== "free" && !arePaidPlansOpen() ? (
+                <p className="mt-auto grid min-h-13 place-items-center rounded-full font-semibold outline-soft">Opening soon</p>
               ) : !ctx.isAdmin ? null : plan === "free" ? (
                 <CancelPlanButton />
               ) : (

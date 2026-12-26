@@ -10,6 +10,7 @@ import { projectIdSchema } from "@/features/projects/schemas";
 import { toPeople } from "@/lib/people";
 import { getMemberNames } from "@/server/auth/members";
 import { requireWorkspace, type WorkspaceContext } from "@/server/auth/session";
+import { arePaidPlansOpen } from "@/server/billing/open";
 import { getPlan } from "@/server/billing/plan";
 import { getInvites, listMemberIds, listPeople } from "@/server/chat/members";
 import { getTimeline } from "@/server/chat/timeline";
@@ -24,6 +25,12 @@ export const maxDuration = 300;
 export const metadata: Metadata = { title: "Chat" };
 
 const date = new Intl.DateTimeFormat("en", { day: "numeric", month: "long", timeZone: "UTC" });
+
+/** How a team without images gets new ones. */
+function moreImages(planPeriodEnd: Date | null): string {
+  if (planPeriodEnd) return `New images arrive on ${date.format(planPeriodEnd)}.`;
+  return arePaidPlansOpen() ? "Choose a plan to shoot more photos." : "Paid plans open soon.";
+}
 
 export default async function ChatPage({ params, searchParams }: PageProps<"/chats/[chatId]">) {
   const ctx = await requireWorkspace();
@@ -71,7 +78,7 @@ export default async function ChatPage({ params, searchParams }: PageProps<"/cha
         kept={kept}
         productPhotos={productPhotos}
         credits={credits}
-        renews={planPeriodEnd && date.format(planPeriodEnd)}
+        moreImages={moreImages(planPeriodEnd)}
       />
       {search.people && (
         <PeopleDialog projectId={project.id}>

@@ -38,7 +38,9 @@ GitHub runs the same checks for every pull request and on `main` (`.github/workf
 
 ## Before going live
 
-- Set `DATABASE_URL` to the pooled address and `DIRECT_DATABASE_URL` to the direct one, which migrations need
+- Set `DATABASE_URL` to the pooled address and `DIRECT_DATABASE_URL` to the direct one, which migrations need. Vercel's Neon integration sets both by itself
+- Keep the server next to the database: `regions` in `vercel.json`
+- Use live Clerk keys, which need a domain you own. With test keys the public site keeps paid plans closed, because a made-up card would pay for them
 - Set `APP_URL` to the public address. Links in invitation emails lead there
 - Send Clerk webhooks for `subscription.*`, `subscriptionItem.*` and `paymentAttempt.*` to `/api/webhooks/clerk`
 - On Vercel, `vercel.json` migrates the production database before each production build and runs the cleanup every day. Set `CRON_SECRET` there. On another host, run `npm run db:deploy` before a release and call `/api/cron/cleanup` once a day with `Authorization: Bearer <CRON_SECRET>`
