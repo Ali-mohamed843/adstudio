@@ -6,6 +6,14 @@ import { z } from "zod";
  * first use, so a missing key fails with a clear message in the feature that needs it
  * and the rest of the app keeps working.
  */
+const appSchema = z.object({
+  APP_URL: z
+    .literal("")
+    .transform(() => undefined)
+    .or(z.url({ protocol: /^https?$/ }))
+    .optional(),
+});
+
 const databaseSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
 });
@@ -45,6 +53,7 @@ function read<T extends z.ZodType>(service: string, schema: T, values: unknown =
 }
 
 export const env = {
+  app: () => read("App address", appSchema),
   database: () => read("Database", databaseSchema),
   cloudinary: () => read("Cloudinary", cloudinarySchema),
   clerk: () => read("Clerk", clerkSchema),

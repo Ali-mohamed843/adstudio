@@ -13,6 +13,9 @@ function createClient() {
     max: 10,
     connectionTimeoutMillis: 5_000,
     idleTimeoutMillis: 30_000,
+    // Gives up on a stuck query and closes its connection, so a few of them can't hold the
+    // whole pool. Checked here, because poolers refuse connections that ask for statement_timeout.
+    query_timeout: 15_000,
   });
   return new PrismaClient({ adapter });
 }

@@ -24,7 +24,34 @@ export type ImageProvider = (request: ImageRequest) => Promise<Buffer>;
 export class ImageError extends Error {}
 
 const MODELS = { draft: "gpt-image-2.6-flare", detail: "gpt-image-2.6-sunburst" };
-export const PROVIDER_TIMEOUT_MS = 200_000;
+/** For one image, with every retry. */
+const PROVIDER_TIMEOUT_MS = 200_000;
+const ATTEMPTS = 3;
+
+/** Refused before any work was done, so asking again can't be billed twice. An empty account stays empty. */
+const isBusy = (cause: unknown): cause is APIError =>
+  cause instanceof APIError && cause.status === 429 && cause.code !== "insufficient_quota";
+
+/** What the service asks for, or a few seconds with a random part, so parallel images don't return together. */
+function waitMs(cause: APIError, attempt: number): number {
+  const seconds = Number.parseFloat(cause.headers?.get("retry-after") ?? "");
+  return Number.isNaN(seconds) ? attempt * 3_000 + Math.random() * 2_000 : seconds * 1_000;
+}
+
+/** Waits and asks again while the service is busy, as long as an answer can still arrive in time. */
+async function whileBusy<T>(ask: (timeout: number) => Promise<T>): Promise<T> {
+  const stopAt = Date.now() + PROVIDER_TIMEOUT_MS;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await ask(stopAt - Date.now());
+    } catch (cause) {
+      if (attempt === ATTEMPTS || !isBusy(cause)) throw cause;
+      const wait = waitMs(cause, attempt);
+      if (Date.now() + wait > stopAt - PROVIDER_TIMEOUT_MS / 2) throw cause; // An image needs this long.
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+}
 
 function explain(cause: unknown): ImageError {
   if (cause instanceof APIConnectionTimeoutError) return new ImageError("The image took too long.");
@@ -32,21 +59,21 @@ function explain(cause: unknown): ImageError {
     if (cause.code === "moderation_blocked") {
       return new ImageError("The image service declined this description. Reword it and try again.");
     }
-    if (cause.status === 429) return new ImageError("The image service is busy. Try again in a minute.");
+    if (isBusy(cause)) return new ImageError("The image service is busy. Try again in a minute.");
   }
   return new ImageError("The image service had a problem.");
 }
 
 function openAiProvider(apiKey: string): ImageProvider {
-  // No automatic retries: a request that timed out may already have been billed.
-  const client = new OpenAI({ apiKey, maxRetries: 0, timeout: PROVIDER_TIMEOUT_MS });
+  // The SDK would also repeat requests that timed out or failed halfway, which may have been billed.
+  const client = new OpenAI({ apiKey, maxRetries: 0 });
 
   return async ({ model, prompt, images, fillTransparent, width, height }) => {
     try {
       const files = await Promise.all(
         images.map((data, i) => toFile(data, `image-${i}.png`, { type: "image/png" })),
       );
-      const result = await client.images.edit({
+      const input = {
         model: MODELS[model],
         prompt,
         image: files,
@@ -56,7 +83,8 @@ function openAiProvider(apiKey: string): ImageProvider {
         quality: "medium",
         output_format: "png",
         n: 1,
-      });
+      } as const;
+      const result = await whileBusy((timeout) => client.images.edit(input, { timeout }));
       console.info("generation.usage", { model: MODELS[model], size: `${width}x${height}`, usage: result.usage });
       const data = result.data?.[0]?.b64_json;
       if (!data) throw new Error("The response had no image.");

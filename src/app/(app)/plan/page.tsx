@@ -9,6 +9,7 @@ import { requireWorkspace } from "@/server/auth/session";
 import { getOffers } from "@/server/billing/offers";
 import { getPlan, trySyncPlan } from "@/server/billing/plan";
 import { getCreditBalance, getsFreeCredits } from "@/server/credits/credits";
+import { isWithinLimit } from "@/server/limits/rate-limit";
 
 export const metadata: Metadata = { title: "Plan and images" };
 
@@ -18,7 +19,8 @@ const date = new Intl.DateTimeFormat("en", { day: "numeric", month: "long", time
 export default async function PlanPage() {
   const ctx = await requireWorkspace();
   // Someone returning from checkout sees their plan at once, even if the webhook is late.
-  const [checked, offers] = await Promise.all([trySyncPlan(ctx.workspaceId), getOffers()]);
+  const mayAsk = await isWithinLimit(ctx, "plan");
+  const [checked, offers] = await Promise.all([mayAsk && trySyncPlan(ctx.workspaceId), getOffers()]);
   const credits = await getCreditBalance(ctx);
   const { plan: current, planPeriodEnd, planPastDue } = await getPlan(ctx.workspaceId);
 

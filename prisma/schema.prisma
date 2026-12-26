@@ -182,7 +182,7 @@ model ProductPhoto {
   project Project         @relation(fields: [projectId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
   jobs    GenerationJob[]
 
-  @@index([projectId, createdAt(sort: Desc)])
+  @@index([projectId, id(sort: Desc)])
 }
 
 enum AdFormat {
@@ -225,6 +225,10 @@ model GenerationJob {
   light           Json?
   format          AdFormat
   status          JobStatus @default(QUEUED)
+  /// How many servers have worked on this job. A second one takes over when the first stopped.
+  attempts        Int       @default(0)
+  /// The server working on this job keeps moving this ahead. Once it is in the past, that server is gone.
+  leaseUntil      DateTime  @default(now()) @db.Timestamptz(3)
   createdByUserId String
   createdAt       DateTime  @default(now()) @db.Timestamptz(3)
   finishedAt      DateTime? @db.Timestamptz(3)
@@ -237,8 +241,9 @@ model GenerationJob {
   versions  AdVersion[]   @relation("Result")
 
   @@unique([workspaceId, requestId])
-  @@index([projectId, createdAt(sort: Desc)])
-  @@index([workspaceId, status, createdAt])
+  @@index([projectId, id(sort: Desc)])
+  /// Few jobs are unfinished at any time, so this finds the lost ones of everyone or of one workspace.
+  @@index([status, leaseUntil])
   @@index([rootId])
   @@index([sourceId])
 }
@@ -276,7 +281,8 @@ model AdVersion {
   headline AdHeadline?
 
   @@unique([jobId, index])
-  @@index([projectId, createdAt(sort: Desc)])
+  @@index([projectId, status, id(sort: Desc)])
+  @@index([workspaceId, status, id(sort: Desc)])
 }
 
 /// The headline of one ad version. It is drawn over the image when shown or exported, so

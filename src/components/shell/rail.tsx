@@ -16,17 +16,16 @@ export async function RailContent({ children }: { children: React.ReactNode }) {
   const ctx = await requireWorkspace();
   await acceptInvites(ctx);
   const [{ projects }, credits, { plan }] = await Promise.all([
-    listProjects(ctx),
+    listProjects(ctx, undefined, CHATS_SHOWN),
     getCreditBalance(ctx),
     getPlan(ctx.workspaceId),
   ]);
-  const chats = projects.slice(0, CHATS_SHOWN);
-  const nameOf = await getMemberNames(chats.flatMap((chat) => chat.last?.userId ?? []));
+  const nameOf = await getMemberNames(projects.flatMap((chat) => chat.last?.userId ?? []));
 
   return (
     <>
       <RailChats
-        chats={chats.map(({ id, name, pictures, last }) => ({
+        chats={projects.map(({ id, name, pictures, last }) => ({
           id,
           name,
           thumbnail: pictures[0] ?? null,

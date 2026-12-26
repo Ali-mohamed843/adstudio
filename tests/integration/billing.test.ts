@@ -147,3 +147,34 @@ it("keeps a paid plan when Clerk knows no subscription, and rejects unknown plan
   expect((await getPlan(ctx.workspaceId)).plan).toBe("pro");
   expect(() => toPlanState([item("gold")], Date.now())).toThrow(/gold/);
 });
+
+it("keeps the free images when a first payment fails and the upgrade ends", async () => {
+  expect(await getCreditBalance(ctx)).toBe(10);
+  await spend(3);
+  const unpaid = item("pro", start, { status: "past_due" });
+  await apply([unpaid]);
+  expect(await getPlan(ctx.workspaceId)).toMatchObject({ plan: "free", planPastDue: true }); // Nothing was paid yet.
+  expect(await getCreditBalance(ctx)).toBe(7);
+
+  await apply([item("free_org")]);
+  expect(await getPlan(ctx.workspaceId)).toMatchObject({ plan: "free", planPastDue: false });
+  expect(await getCreditBalance(ctx)).toBe(7);
+  expect(await balance()).toBe(7);
+});
+
+it("gives a full paid month when the failed first payment succeeds after all", async () => {
+  await getCreditBalance(ctx);
+  await apply([item("pro", start, { status: "past_due" })]);
+  await apply([item("pro")]);
+  expect(await getPlan(ctx.workspaceId)).toMatchObject({ plan: "pro", planPastDue: false });
+  expect(await balance()).toBe(150);
+});
+
+it("adds only the difference when the payment for an upgrade needs a second try", async () => {
+  await apply([item("pro")]);
+  await spend(100);
+  const now = Date.now();
+  await apply([item("team", now, { status: "past_due" })]);
+  await apply([item("team", now)]);
+  expect(await balance()).toBe(50 + 350);
+});

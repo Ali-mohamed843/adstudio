@@ -50,15 +50,73 @@ export type ProjectPreview = ProjectSummary & {
 
 export type ProjectPage = { projects: ProjectPreview[]; nextCursor: string | null };
 
-const newest = { orderBy: { id: "desc" }, take: 1 } as const;
+type Picture = { publicId: string | null; version: string | null };
+type Details = {
+  id: string;
+  messageId: string | null;
+  messageBy: string | null;
+  messageText: string | null;
+  jobId: string | null;
+  jobBy: string | null;
+  jobText: string | null;
+  product: Picture | null;
+  photos: Picture[] | null;
+  photoCount: number;
+};
+
+/**
+ * The newest message, request and photos of each chat. Prisma reads a chat's whole history
+ * for "the newest one of each", so this is SQL: every LATERAL part stops at its first rows.
+ * The caller has already checked who may open these chats.
+ */
+async function readDetails(projectIds: string[]): Promise<Map<string, Details>> {
+  if (projectIds.length === 0) return new Map();
+  const rows = await getDb().$queryRaw<Details[]>`
+    SELECT p."id",
+      m."id" AS "messageId", m."userId" AS "messageBy", m."body" AS "messageText",
+      j."id" AS "jobId", j."createdByUserId" AS "jobBy", j."prompt" AS "jobText",
+      f."picture" AS "product", v."pictures" AS "photos", c."count" AS "photoCount"
+    FROM unnest(${projectIds}::uuid[]) AS p("id")
+    LEFT JOIN LATERAL (
+      SELECT "id", "userId", "body" FROM "ChatMessage"
+      WHERE "projectId" = p."id" AND "kind" = 'TEXT' ORDER BY "id" DESC LIMIT 1
+    ) m ON true
+    LEFT JOIN LATERAL (
+      SELECT "id", "createdByUserId", "prompt" FROM "GenerationJob"
+      WHERE "projectId" = p."id" ORDER BY "id" DESC LIMIT 1
+    ) j ON true
+    LEFT JOIN LATERAL (
+      SELECT json_build_object('publicId', "publicId", 'version', "version") AS "picture" FROM "ProductPhoto"
+      WHERE "projectId" = p."id" ORDER BY "id" DESC LIMIT 1
+    ) f ON true
+    LEFT JOIN LATERAL (
+      SELECT json_agg(json_build_object('publicId', n."publicId", 'version', n."version") ORDER BY n."id" DESC) AS "pictures"
+      FROM (
+        SELECT "id", "publicId", "version" FROM "AdVersion"
+        WHERE "projectId" = p."id" AND "status" = 'READY' ORDER BY "id" DESC LIMIT 3
+      ) n
+    ) v ON true
+    LEFT JOIN LATERAL (
+      SELECT count(*)::int AS "count" FROM "AdVersion" WHERE "projectId" = p."id" AND "status" = 'READY'
+    ) c ON true`;
+  return new Map(rows.map((row) => [row.id, row]));
+}
+
+/** The newest thing anyone said or asked for. Ids are UUIDv7, so the larger one is newer. */
+function lastWords(row: Details): ProjectPreview["last"] {
+  const said = row.messageId && { id: row.messageId, userId: row.messageBy!, text: row.messageText! };
+  const asked = row.jobId && { id: row.jobId, userId: row.jobBy!, text: row.jobText! };
+  const last = said && asked ? (said.id > asked.id ? said : asked) : said || asked;
+  return last ? { userId: last.userId, text: last.text } : null;
+}
 
 /** The chats this person can open, the most recently active first. */
-export async function listProjects(ctx: WorkspaceContext, cursor?: string): Promise<ProjectPage> {
+export async function listProjects(ctx: WorkspaceContext, cursor?: string, take = PAGE_SIZE): Promise<ProjectPage> {
   const rows = await getDb().project.findMany({
     where: openTo(ctx),
     orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
     // One extra row tells us whether another page exists without a count query.
-    take: PAGE_SIZE + 1,
+    take: take + 1,
     ...(cursor && {
       cursor: { id_workspaceId: { id: cursor, workspaceId: ctx.workspaceId } },
       skip: 1,
@@ -67,31 +125,26 @@ export async function listProjects(ctx: WorkspaceContext, cursor?: string): Prom
       ...summary,
       updatedAt: true,
       members: { select: { userId: true }, orderBy: { createdAt: "asc" } },
-      messages: { ...newest, where: { kind: "TEXT" }, select: { id: true, userId: true, body: true } },
-      jobs: { ...newest, select: { id: true, createdByUserId: true, prompt: true } },
-      versions: { ...newest, take: 3, where: { status: "READY" }, select: { publicId: true, version: true } },
-      photos: { ...newest, select: { publicId: true, version: true } },
-      _count: { select: { versions: { where: { status: "READY" } } } },
     },
   });
+  const shown = rows.slice(0, take);
+  const details = await readDetails(shown.map((row) => row.id));
 
-  const projects = rows.slice(0, PAGE_SIZE).map((row): ProjectPreview => {
-    const { members, messages, jobs, versions, photos, _count, ...project } = row;
-    const said = messages[0] && { id: messages[0].id, userId: messages[0].userId, text: messages[0].body };
-    const asked = jobs[0] && { id: jobs[0].id, userId: jobs[0].createdByUserId, text: jobs[0].prompt };
-    const last = said && asked ? (said.id > asked.id ? said : asked) : (said ?? asked);
+  const projects = shown.map(({ members, ...project }): ProjectPreview => {
+    const row = details.get(project.id)!; // One row per id that was asked for.
+    const pictures = row.photos ?? (row.product ? [row.product] : []);
     return {
       ...project,
       memberIds: members.map((member) => member.userId),
-      photoCount: _count.versions,
-      hasProduct: photos.length > 0,
-      pictures: (versions.length > 0 ? versions : photos).flatMap(({ publicId, version }) =>
+      photoCount: row.photoCount,
+      hasProduct: row.product !== null,
+      pictures: pictures.flatMap(({ publicId, version }) =>
         publicId && version ? [imageUrl({ publicId, version }, PREVIEW_WIDTH)] : [],
       ),
-      last: last ? { userId: last.userId, text: last.text } : null,
+      last: lastWords(row),
     };
   });
-  return { projects, nextCursor: rows.length > PAGE_SIZE ? projects[PAGE_SIZE - 1].id : null };
+  return { projects, nextCursor: rows.length > take ? projects[take - 1].id : null };
 }
 
 export async function getProject(ctx: WorkspaceContext, projectId: string): Promise<ProjectSummary | null> {
@@ -150,23 +203,22 @@ export async function touchProject(db: Db, projectId: string, words?: string): P
 }
 
 /**
- * A short text that differs when there is something new to show: anything in any of this
- * person's chats, or a photo that finished in the open one. Null when that chat is closed
- * to them. It costs two small queries, so open screens can ask often.
+ * A short text that differs when there is something new to show. With a chat: anything in
+ * that chat, or a photo of it that finished. Null when the chat is closed to this person.
+ * Without one: anything in any of their chats. Both are small reads, so screens can ask often.
  */
 export async function getPulse(ctx: WorkspaceContext, projectId?: string): Promise<string | null> {
   const db = getDb();
-  const [activity, open] = await Promise.all([
-    db.project.aggregate({ where: openTo(ctx), _max: { updatedAt: true }, _count: true }),
-    projectId
-      ? db.project.findFirst({
-          where: { ...openTo(ctx), id: projectId },
-          select: { _count: { select: { versions: { where: { status: { not: "PENDING" } } } } } },
-        })
-      : { _count: { versions: 0 } },
-  ]);
-  if (!open) return null;
-  return [activity._max.updatedAt?.getTime() ?? 0, activity._count, open._count.versions].join("-");
+  if (!projectId) {
+    const { _max, _count } = await db.project.aggregate({ where: openTo(ctx), _max: { updatedAt: true }, _count: true });
+    return `${_max.updatedAt?.getTime() ?? 0}-${_count}`;
+  }
+  // Asking for photos moves updatedAt. Finishing one doesn't, but leaves one fewer unfinished.
+  const chat = await db.project.findFirst({
+    where: { ...openTo(ctx), id: projectId },
+    select: { updatedAt: true, _count: { select: { versions: { where: { status: "PENDING" } } } } },
+  });
+  return chat && `${chat.updatedAt.getTime()}-${chat._count.versions}`;
 }
 
 /** Anyone in the chat may rename it. The last write wins, which is what people expect of a title. */
